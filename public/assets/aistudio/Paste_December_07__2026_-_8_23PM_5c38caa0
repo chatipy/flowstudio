@@ -1,0 +1,497 @@
+import React, { useState } from "react";
+import { Flow } from "flow-sdk";
+import { Slide, VideoProject, VoiceSettings, Character, AudioReference, StudioMode, MusicTrack, SfxItem, VfxType, TimelapseType, CharacterConsistencyMode } from "./types";
+import { AVATARS_LIST, VFX_FILTERS, snapDuration, CONVERSATIONAL_VOICES, MOOD_PRESETS, MASTER_MODELS, TRANSITIONS } from "./constants";
+import { CharacterCast } from "./components/CharacterCast";
+import { MusicSelector } from "./components/MusicSelector";
+import { SfxLibrary } from "./components/SfxLibrary";
+import { GlobalEffectsPanel } from "./components/GlobalEffectsPanel";
+import { TypographyPanel } from "./components/TypographyPanel";
+import { TimelapseModal } from "./components/TimelapseModal";
+import { SectionLabel, RangeSlider, FieldDropdown, SegmentedToggle } from "./components/Primitives";
+interface SidebarEditorProps {
+  project: VideoProject;
+  activeSlideIdx: number;
+  onUpdateProject: (project: VideoProject) => void;
+  voiceSettings: VoiceSettings;
+  setVoiceSettings: (settings: VoiceSettings) => void;
+  soundtrackVolume: number;
+  setSoundtrackVolume: (vol: number) => void;
+  mode?: "assets" | "properties";
+  onGoHome?: () => void;
+  characters?: Character[];
+  setCharacters?: (chars: Character[]) => void;
+  selectedCharacterId?: string | null;
+  setSelectedCharacterId?: (id: string | null) => void;
+  voiceLibrary?: AudioReference[];
+  setVoiceLibrary?: (voices: AudioReference[]) => void;
+  musicLibrary?: MusicTrack[];
+  setMusicLibrary?: (tracks: MusicTrack[]) => void;
+  sfxLibrary?: SfxItem[];
+  setSfxLibrary?: (items: SfxItem[]) => void;
+  onOpenStudioForReplace?: (mode: StudioMode, index: number) => void;
+  onProduceScene?: (index: number) => void;
+  isProducingScene?: boolean;
+  onAddMusic?: (isInstrumental: boolean) => void;
+  onAddSfx?: () => void;
+}
+const SILENT_MP3 = "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZTU4LjkxLjEwMAAAAAAAAAAAAAAA//uQZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA//////////////////////////////////////////////////////////////////8AAAA8TEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+export default function SidebarEditor({
+  project,
+  activeSlideIdx,
+  onUpdateProject,
+  voiceSettings,
+  soundtrackVolume,
+  setSoundtrackVolume,
+  mode = "assets",
+  onGoHome,
+  characters = [],
+  setCharacters = () => {},
+  selectedCharacterId = null,
+  setSelectedCharacterId = () => {},
+  musicLibrary = [],
+  setMusicLibrary = () => {},
+  sfxLibrary = [],
+  setSfxLibrary = () => {},
+  onOpenStudioForReplace,
+  onAddMusic
+}: SidebarEditorProps) {
+  const [activeTab, setActiveTab] = useState<string>(mode === "properties" ? "casting" : "uploads");
+  const [isGeneratingMusic, setIsGeneratingMusic] = useState(false);
+  const [musicGenEnabled, setMusicGenEnabled] = useState(true);
+  const [isTimelapseModalOpen, setIsTimelapseModalOpen] = useState(false);
+  
+  const activeSlide = project.slides[activeSlideIdx];
+  const handleUpdateSlideField = (field: keyof Slide, value: any) => {
+    if (!activeSlide) return;
+    const updatedSlides = [...project.slides];
+    updatedSlides[activeSlideIdx] = { ...activeSlide, [field]: value };
+    onUpdateProject({ ...project, slides: updatedSlides });
+  };
+  const handleUpdateProjectField = (field: keyof VideoProject, value: any) => {
+    onUpdateProject({ ...project, [field]: value });
+  };
+  const handleToggleTimelapseForActiveSlide = () => {
+    if (!activeSlide) return;
+    const currentEnabled = !!activeSlide.timelapseEnabled;
+    const nextEnabled = !currentEnabled;
+    const nextType: TimelapseType = nextEnabled ? (activeSlide.timelapseType && activeSlide.timelapseType !== 'none' ? activeSlide.timelapseType : 'day') : 'none';
+    const nextText = activeSlide.timelapseText || (nextType === 'year' ? '1500 BC' : nextType === 'day' ? 'Day 1' : nextType === 'clock' ? '06:00' : '0%');
+    
+    handleUpdateSlideField('timelapseEnabled', nextEnabled);
+    handleUpdateSlideField('timelapseType', nextType);
+    handleUpdateSlideField('timelapseText', nextText);
+  };
+  const handleSyncTimelapseToAll = () => {
+    if (!activeSlide) return;
+    const isEn = !!activeSlide.timelapseEnabled;
+    const tType = activeSlide.timelapseType || 'none';
+    const tText = activeSlide.timelapseText || '';
+    const updatedSlides = project.slides.map(s => ({
+      ...s,
+      timelapseEnabled: isEn,
+      timelapseType: isEn ? tType : 'none',
+      timelapseText: tText
+    }));
+    onUpdateProject({ ...project, slides: updatedSlides });
+  };
+  const handleGenerateMusic = async (prompt: string, isInstrumental: boolean) => {
+    setIsGeneratingMusic(true);
+    try {
+      const { text } = await Flow.generate.text(
+        `Synthesize a technical music composition title and genre for: "${prompt}". 
+         Mode: ${isInstrumental ? 'Instrumental' : 'Vocal production'}.
+         Return ONLY: Title | Artist (e.g. "Midnight Neon | Lyria Synth")`,
+         { thinkingLevel: 'low' }
+      );
+      const [name, artist] = text.split('|').map(s => s.trim());
+      const newTrack: MusicTrack = {
+        id: `lyria_${Date.now()}`,
+        name: name || 'Lyria Composition',
+        artist: artist || 'Lyria 3',
+        base64: SILENT_MP3,
+        mimeType: 'audio/mpeg',
+        isInstrumental
+      };
+      setMusicLibrary?.([...(musicLibrary || []), newTrack]);
+      onUpdateProject({ ...project, soundtrack: newTrack.id });
+    } catch (e) {
+      console.error("Music synthesis failed", e);
+    } finally {
+      setIsGeneratingMusic(false);
+    }
+  };
+  const consistencyMode = activeSlide?.characterConsistencyMode || project.characterConsistencyMode || 'none';
+  const primaryChar = characters.find(c => c.id === (activeSlide?.characterId || project.primaryCharacterId));
+  const secondaryChar = characters.find(c => c.id === (activeSlide?.secondaryCharacterId || project.secondaryCharacterId));
+  const isEndFrameChained = activeSlide?.chainFromPreviousEndFrame !== undefined 
+    ? !!activeSlide.chainFromPreviousEndFrame 
+    : (project.chainFromPreviousEndFrame !== undefined ? !!project.chainFromPreviousEndFrame : (activeSlideIdx > 0));
+  const isDecoupleEnvActive = activeSlide?.decoupleEnvironment !== undefined
+    ? !!activeSlide.decoupleEnvironment
+    : (project.decoupleEnvironment !== false);
+  const handleSetConsistencyMode = (mode: CharacterConsistencyMode) => {
+    handleUpdateSlideField('characterConsistencyMode', mode);
+    handleUpdateProjectField('characterConsistencyMode', mode);
+  };
+  const handleSyncConsistencyToAll = () => {
+    const updatedSlides = project.slides.map(s => ({
+      ...s,
+      characterConsistencyMode: consistencyMode,
+      characterId: project.primaryCharacterId || activeSlide?.characterId,
+      secondaryCharacterId: project.secondaryCharacterId || activeSlide?.secondaryCharacterId,
+      chainFromPreviousEndFrame: project.chainFromPreviousEndFrame,
+      decoupleEnvironment: isDecoupleEnvActive
+    }));
+    onUpdateProject({
+      ...project,
+      characterConsistencyMode: consistencyMode,
+      decoupleEnvironment: isDecoupleEnvActive,
+      slides: updatedSlides
+    });
+  };
+  const isSlideTimelapseActive = activeSlide ? (!!activeSlide.timelapseEnabled && activeSlide.timelapseType !== 'none') : false;
+  const slideTimelapseType = activeSlide?.timelapseType || 'none';
+  return (
+    <div className="bg-[#0e0e0e] border-x border-white/10 flex flex-row h-full overflow-hidden w-[310px] shrink-0">
+      <div className="w-[60px] bg-black/60 border-r border-white/10 flex flex-col items-center py-4 gap-2 shrink-0 select-none z-10">
+        {onGoHome && (
+          <button onClick={onGoHome} className="w-[44px] h-[44px] rounded-xl flex items-center justify-center text-white bg-indigo-600 mb-6 shadow-lg hover:bg-indigo-500 transition-all cursor-pointer">
+            <span className="material-symbols-outlined text-[20px]">home</span>
+          </button>
+        )}
+        {(mode === "assets"
+          ? [
+              { id: "uploads", label: "Assets", icon: "folder" },
+              { id: "music", label: "Music", icon: "music_note" },
+              { id: "sfx", label: "SFX", icon: "spatial_audio_off" },
+            ]
+          : [
+              { id: "casting", label: "Cast", icon: "person_search" },
+              { id: "typography", label: "Type", icon: "match_case" },
+              { id: "transform", label: "Render", icon: "movie_filter" },
+              { id: "audio_settings", label: "Mixer", icon: "equalizer" },
+            ]
+        ).map((tab) => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`w-[44px] h-[44px] rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${activeTab === tab.id ? "bg-white/10 text-indigo-400 border border-white/10" : "text-white/40 hover:text-white"}`}>
+            <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
+            <span className="text-[7px] uppercase font-bold">{tab.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 p-3.5 overflow-y-auto dark-scrollbar flex flex-col gap-5 bg-black/20">
+        {activeTab === "casting" && activeSlide && (
+          <div className="space-y-5 animate-dropdown">
+             {/* Character Consistency Control Section */}
+             <div className="p-3.5 bg-gradient-to-br from-indigo-950/40 via-purple-950/20 to-black/60 border-2 border-indigo-500/40 rounded-2xl space-y-3.5 shadow-lg">
+                <div className="flex items-center justify-between">
+                   <div className="flex items-center gap-2">
+                     <span className="material-symbols-outlined text-indigo-400 text-[18px]">group</span>
+                     <SectionLabel>Character Consistency</SectionLabel>
+                   </div>
+                   <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">
+                     {consistencyMode.toUpperCase()}
+                   </span>
+                </div>
+                <p className="text-[9px] text-white/60 leading-relaxed">
+                  Decide which character to keep consistent throughout all scenes (Primary, Secondary, or Both).
+                </p>
+                {/* Consistency Mode Selector Chips */}
+                <div className="grid grid-cols-2 gap-1.5">
+                   {[
+                     { id: 'none', label: 'None', desc: 'No cast lock' },
+                     { id: 'primary', label: 'Primary', desc: 'Lock 1st Actor' },
+                     { id: 'secondary', label: 'Secondary', desc: 'Lock 2nd Actor' },
+                     { id: 'both', label: 'Both Actors', desc: 'Dual Co-Stars' }
+                   ].map(chip => (
+                     <button
+                       key={chip.id}
+                       type="button"
+                       onClick={() => handleSetConsistencyMode(chip.id as CharacterConsistencyMode)}
+                       className={`p-2 rounded-xl text-left border transition-all cursor-pointer flex flex-col gap-0.5 ${
+                         consistencyMode === chip.id
+                           ? 'bg-indigo-600 text-white border-indigo-400 shadow-md'
+                           : 'bg-white/5 border-white/5 text-white/50 hover:text-white hover:bg-white/10'
+                       }`}
+                     >
+                       <span className="text-[9px] font-black uppercase tracking-wider">{chip.label}</span>
+                       <span className="text-[7.5px] opacity-70 leading-tight">{chip.desc}</span>
+                     </button>
+                   ))}
+                </div>
+                {/* Character Selectors */}
+                <div className="space-y-2 pt-1 border-t border-white/5">
+                   <FieldDropdown 
+                     label="Primary Character (Lead)" 
+                     value={primaryChar?.name || 'Select Primary Actor'} 
+                     options={['None', ...characters.map(c => c.name)]} 
+                     onChange={(v) => {
+                       const charId = characters.find(c => c.name === v)?.id || null;
+                       handleUpdateSlideField('characterId', charId);
+                       handleUpdateProjectField('primaryCharacterId', charId || undefined);
+                     }} 
+                   />
+                   {(consistencyMode === 'secondary' || consistencyMode === 'both') && (
+                     <FieldDropdown 
+                       label="Secondary Character (Co-Star)" 
+                       value={secondaryChar?.name || 'Select Secondary Actor'} 
+                       options={['None', ...characters.map(c => c.name)]} 
+                       onChange={(v) => {
+                         const charId = characters.find(c => c.name === v)?.id || null;
+                         handleUpdateSlideField('secondaryCharacterId', charId);
+                         handleUpdateProjectField('secondaryCharacterId', charId || undefined);
+                       }} 
+                     />
+                   )}
+                </div>
+                {/* Dynamic Environment & Location Decoupling */}
+                <div className="p-2.5 rounded-xl bg-black/40 border border-emerald-500/30 space-y-2">
+                   <div className="flex items-center justify-between">
+                     <span className="text-[9px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+                       <span className="material-symbols-outlined text-[13px]">landscape</span>
+                       Dynamic Location Variety
+                     </span>
+                     <button 
+                       type="button"
+                       onClick={() => {
+                         const next = !isDecoupleEnvActive;
+                         handleUpdateSlideField('decoupleEnvironment', next);
+                         handleUpdateProjectField('decoupleEnvironment', next);
+                       }}
+                       className={`w-8 h-4 rounded-full transition-all relative cursor-pointer ${isDecoupleEnvActive ? 'bg-emerald-500' : 'bg-white/10'}`}
+                       title="Vary locations per scene while keeping characters consistent"
+                     >
+                       <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${isDecoupleEnvActive ? 'left-4.5' : 'left-0.5'}`} />
+                     </button>
+                   </div>
+                   <p className="text-[8px] text-white/60 leading-tight">
+                     Keeps actors visually consistent while allowing backgrounds, rooms, and outdoor environments to change with the storyline.
+                   </p>
+                   <div className="flex flex-col gap-1 pt-1">
+                     <span className="text-[8px] font-bold text-white/50 uppercase">Scene Location / Setting:</span>
+                     <input
+                       value={activeSlide.location || ''}
+                       onChange={(e) => handleUpdateSlideField('location', e.target.value)}
+                       placeholder="e.g. Modern glass office, bustling Tokyo street, rainy forest"
+                       className="w-full bg-black/60 border border-white/10 rounded-xl px-2.5 py-1.5 text-[9px] text-emerald-300 outline-none focus:border-emerald-400/50"
+                     />
+                   </div>
+                </div>
+                <button 
+                  onClick={handleSyncConsistencyToAll} 
+                  className="w-full py-2 bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
+                >
+                  <span className="material-symbols-outlined text-[14px]">sync</span>
+                  <span>Enforce Consistency Across Entire Video</span>
+                </button>
+             </div>
+             {/* Scene Continuity (Chain from End Frame) */}
+             <div className="p-3.5 bg-gradient-to-br from-amber-950/30 via-neutral-900 to-black/60 border-2 border-amber-500/40 rounded-2xl space-y-3 shadow-lg">
+                <div className="flex items-center justify-between">
+                   <div className="flex items-center gap-2">
+                     <span className="material-symbols-outlined text-amber-400 text-[18px]">movie_edit</span>
+                     <SectionLabel>Scene Continuity</SectionLabel>
+                   </div>
+                   <button 
+                     type="button"
+                     onClick={() => {
+                       const next = !isEndFrameChained;
+                       handleUpdateSlideField('chainFromPreviousEndFrame', next);
+                       handleUpdateProjectField('chainFromPreviousEndFrame', next);
+                     }}
+                     className={`w-9 h-5 rounded-full transition-all relative cursor-pointer shrink-0 ${isEndFrameChained ? 'bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)]' : 'bg-white/10'}`}
+                     title="Generate scene from previous end frame"
+                   >
+                     <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${isEndFrameChained ? 'left-4.5' : 'left-0.5'}`} />
+                   </button>
+                </div>
+                <p className="text-[9px] text-white/70 leading-relaxed">
+                  <span className="font-black text-amber-300 uppercase">Seamless End-Frame Chaining:</span> When enabled, consecutive scenes continue from the ending frame of the previous clip. If this scene has a new distinct location specified above, the tool will automatically decouple the background so your story moves to the new set.
+                </p>
+                {activeSlideIdx > 0 ? (
+                  <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/5 text-[9px] text-amber-300 font-mono">
+                     <span>Chaining from Scene {activeSlideIdx} End Frame:</span>
+                     <span className="font-bold">{isEndFrameChained && !activeSlide.location ? 'ACTIVE' : (activeSlide.location ? 'NEW LOCATION' : 'OFF')}</span>
+                  </div>
+                ) : (
+                  <div className="px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/5 text-[8.5px] text-white/40 italic">
+                     First scene sets the initial world; subsequent scenes will chain from its end frame.
+                  </div>
+                )}
+             </div>
+             
+             {/* Character Cast Roster */}
+             <div className="border-t border-white/5 pt-4">
+                <CharacterCast 
+                  characters={characters} 
+                  selectedId={activeSlide.characterId || null} 
+                  onSelect={(id) => handleUpdateSlideField('characterId', id)} 
+                  onAdd={(type) => onOpenStudioForReplace?.('characters', 0)} 
+                  onGenerate={() => onOpenStudioForReplace?.('characters', 0)} 
+                  onRemove={(id) => setCharacters(characters.filter(c => c.id !== id))} 
+                  onAnalyze={() => {}} 
+                  isAnalyzing={false} 
+                  isGenerating={false} 
+                />
+             </div>
+          </div>
+        )}
+        {activeTab === "typography" && (
+          <div className="animate-dropdown">
+            <TypographyPanel settings={project.subtitleSettings} onChange={(v) => handleUpdateProjectField('subtitleSettings', v)} />
+          </div>
+        )}
+        {activeTab === "transform" && (
+          <div className="space-y-6 animate-dropdown">
+            {/* Timelapse Dynamic Mode Panel */}
+            <div className="flex flex-col gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl relative overflow-hidden shadow-[0_4px_25px_rgba(245,158,11,0.08)]">
+               <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-1.5">
+                     <span className="material-symbols-outlined text-amber-400 text-[18px]">history_toggle_off</span>
+                     <SectionLabel>Timelapse Dynamic Mode</SectionLabel>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+                    <span className={`w-2 h-2 rounded-full ${isSlideTimelapseActive ? 'bg-amber-400 animate-pulse shadow-[0_0_8px_#f59e0b]' : 'bg-white/20'}`} />
+                    <span className="text-[9px] font-black uppercase tracking-widest font-mono">
+                      {isSlideTimelapseActive ? (slideTimelapseType !== 'none' ? slideTimelapseType.toUpperCase() : 'ACTIVE') : 'OFF'}
+                    </span>
+                  </div>
+               </div>
+               <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2">
+                      <button 
+                        type="button"
+                        onClick={handleToggleTimelapseForActiveSlide}
+                        className={`w-10 h-5 rounded-full transition-all relative cursor-pointer ${isSlideTimelapseActive ? 'bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)]' : 'bg-white/10'}`}
+                        title="Toggle Scene Timelapse HUD"
+                      >
+                         <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${isSlideTimelapseActive ? 'left-5.5' : 'left-0.5'}`} />
+                      </button>
+                      <span className="text-[9px] font-bold text-white/70 uppercase tracking-wider">
+                        {isSlideTimelapseActive ? 'Scene HUD Active' : 'Enable Scene HUD'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsTimelapseModalOpen(true)}
+                      className="text-[9px] px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 hover:text-white font-black uppercase tracking-wider border border-amber-500/30 transition-all flex items-center gap-1 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[13px]">tune</span>
+                      Tune HUD
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                     {[
+                       { id: 'year', label: 'Year Shift' },
+                       { id: 'day', label: 'Days Counter' },
+                       { id: 'clock', label: '24h Clock' },
+                       { id: 'progress', label: 'Progress %' }
+                     ].map(mode => (
+                       <button
+                         key={mode.id}
+                         type="button"
+                         onClick={() => {
+                           handleUpdateSlideField('timelapseEnabled', true);
+                           handleUpdateSlideField('timelapseType', mode.id as TimelapseType);
+                           if (!activeSlide?.timelapseText) {
+                             const def = mode.id === 'year' ? '1500 BC' : mode.id === 'day' ? 'Day 1' : mode.id === 'clock' ? '06:00' : '0%';
+                             handleUpdateSlideField('timelapseText', def);
+                           }
+                         }}
+                         className={`py-2 px-2 rounded-xl text-[9px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                           activeSlide?.timelapseType === mode.id && isSlideTimelapseActive
+                             ? 'bg-amber-500 text-black border-amber-400 font-bold shadow-lg' 
+                             : 'bg-white/5 border-white/5 text-white/40 hover:text-white hover:bg-white/10'
+                         }`}
+                       >
+                         {mode.label}
+                       </button>
+                     ))}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                     <div className="flex items-center justify-between px-1">
+                       <span className="text-[9px] font-bold text-white/50">Counter Starting Value:</span>
+                       <span className="text-[9px] font-mono text-amber-300 font-bold">{activeSlide?.timelapseText || 'Day 1'}</span>
+                     </div>
+                     <div className="flex gap-1.5">
+                       <input 
+                         value={activeSlide?.timelapseText || ''}
+                         onChange={(e) => handleUpdateSlideField('timelapseText', e.target.value)}
+                         placeholder="e.g. Day 1, 1500 BC, 08:00"
+                         className="flex-1 bg-black/60 border border-white/10 rounded-xl px-3 py-1.5 text-[10px] text-amber-300 font-mono outline-none focus:border-amber-400/50"
+                       />
+                       <button
+                         type="button"
+                         onClick={handleSyncTimelapseToAll}
+                         className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer"
+                         title="Sync this counter to all beats"
+                       >
+                         Sync All
+                       </button>
+                     </div>
+                  </div>
+               </div>
+            </div>
+            <div className="flex flex-col gap-3 p-3 bg-white/5 border border-white/10 rounded-xl">
+               <SectionLabel>Production Target</SectionLabel>
+               <SegmentedToggle 
+                 value={activeSlide?.generationPreference || 'video'}
+                 onChange={(v) => handleUpdateSlideField('generationPreference', v)}
+                 items={[{ value: 'video', label: 'Full Video' }, { value: 'still', label: 'Still Frame' }]}
+               />
+            </div>
+            
+            <div className="flex flex-col gap-3 p-3 bg-white/5 border border-white/10 rounded-xl">
+               <SectionLabel>Master Aspect Ratio</SectionLabel>
+               <div className="flex gap-1 px-1">
+                 {['16:9', '9:16', '1:1'].map(r => (
+                   <button 
+                     key={r} 
+                     onClick={() => handleUpdateProjectField('aspectRatio', r as any)} 
+                     className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition-all cursor-pointer ${project.aspectRatio === r ? 'bg-indigo-600 text-white border-indigo-400 shadow-lg' : 'bg-white/5 border-white/5 text-white/40 hover:text-white'}`}>{r}</button>
+                 ))}
+               </div>
+            </div>
+            <GlobalEffectsPanel effects={{ masterVfx: project.globalVfx, ambientSfxId: null, ambientVolume: soundtrackVolume }} sfxLibrary={sfxLibrary || []} onChange={(v) => handleUpdateProjectField('globalVfx', v.masterVfx)} />
+            <FieldDropdown label="Master AI Model" value={project.productionModel} options={MASTER_MODELS} onChange={(v) => handleUpdateProjectField('productionModel', v)} />
+          </div>
+        )}
+        {activeTab === "uploads" && (
+          <CharacterCast characters={characters} selectedId={selectedCharacterId} onSelect={setSelectedCharacterId} onAdd={() => onOpenStudioForReplace?.('characters', 0)} onGenerate={() => onOpenStudioForReplace?.('characters', 0)} onRemove={(id) => setCharacters(characters.filter(c => c.id !== id))} onAnalyze={() => {}} isAnalyzing={false} isGenerating={false} />
+        )}
+        {activeTab === "music" && (
+          <MusicSelector 
+            tracks={musicLibrary || []} 
+            selectedId={project.soundtrack} 
+            onSelect={(id) => handleUpdateProjectField('soundtrack', id || '')} 
+            onUpload={(instr) => onAddMusic?.(instr)} 
+            onGenerateMusic={handleGenerateMusic} 
+            onRemove={(id) => setMusicLibrary(musicLibrary.filter(m => m.id !== id))} 
+            isGenerating={isGeneratingMusic}
+            musicGenEnabled={musicGenEnabled}
+            onToggleMusicGen={setMusicGenEnabled}
+          />
+        )}
+        {activeTab === "audio_settings" && (
+          <RangeSlider label="Soundtrack Volume" value={soundtrackVolume} min={0} max={1} step={0.05} formatValue={v => `${Math.round(v*100)}%`} onChange={setSidebarSoundtrackVolume} />
+        )}
+      </div>
+      <TimelapseModal 
+        isOpen={isTimelapseModalOpen}
+        onClose={() => setIsTimelapseModalOpen(false)}
+        enabled={isSlideTimelapseActive}
+        type={activeSlide?.timelapseType && activeSlide.timelapseType !== 'none' ? activeSlide.timelapseType : 'day'}
+        text={activeSlide?.timelapseText || 'Day 1'}
+        onSave={(en, tp, txt) => {
+          handleUpdateSlideField('timelapseEnabled', en);
+          handleUpdateSlideField('timelapseType', en ? tp : 'none');
+          handleUpdateSlideField('timelapseText', txt);
+        }}
+      />
+    </div>
+  );
+  function setSidebarSoundtrackVolume(val: number) {
+    setSoundtrackVolume(val);
+  }
+}

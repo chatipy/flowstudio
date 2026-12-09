@@ -1,0 +1,497 @@
+import React, { useState, useCallback, useEffect } from 'react';
+import { Flow } from 'flow-sdk';
+import { StudioMode, HistoryItem, VideoProject, Slide, VoiceSettings, AspectRatioType, Character, AudioReference, ScriptScene, MusicTrack, SfxItem, CharacterConsistencyMode } from './types';
+import SidebarEditor from './SidebarEditor';
+import WelcomeScreen from './components/WelcomeScreen';
+import CanvasPlayer from './components/CanvasPlayer';
+import AdvancedTimeline from './components/AdvancedTimeline';
+import { CameraRecorder } from './components/CameraRecorder';
+import { ReplicateStudio } from './components/ReplicateStudio';
+import { StockStudio } from './components/StockStudio';
+import { UploadStudio } from './components/UploadStudio';
+import { StickmanStudio } from './components/StickmanStudio';
+import { SingleShotStudio } from './components/SingleShotStudio';
+import { StoryboardStudio, getPersonaByGender } from './StoryboardStudio';
+import { VoiceoverStudio } from './components/VoiceoverStudio';
+import { CharacterStudio } from './components/CharacterStudio';
+import { HookStudio } from './components/HookStudio';
+import { BatchProductionModal, BatchItemProgress } from './components/BatchProductionModal';
+import { MusicVideoStudio } from './components/MusicVideoStudio';
+import { CookingStudio } from './components/CookingStudio';
+import { TravelStudio } from './components/TravelStudio';
+import { DIYStudio } from './components/DIYStudio';
+import { UGCStudio } from './components/UGCStudio';
+import { TVCStudio } from './components/TVCStudio';
+import ExportModal from './components/ExportModal';
+import { NotificationToast } from './components/NotificationToast';
+import { OnboardingOverlay } from './components/OnboardingOverlay';
+import { snapDurationForNarration, MOOD_PRESETS, STYLE_PRESETS, STOCK_MUSIC_LIBRARY, VIDEO_FORMATS } from './constants';
+import { prepareProjectForProduction } from './utils/SceneSplitter';
+import { extractAndUploadLastFrame } from './utils/VideoFrameExtractor';
+import { useFlowState } from './hooks/useFlowState';
+import { resolveMediaUrl } from './utils/mediaUrl';
+export default function RetentionDirector() {
+  const [studioMode, setStudioMode] = useFlowState<StudioMode | null>(
+    'retention.studioMode.v1',
+    null,
+    (raw): raw is StudioMode | null => raw === null || typeof raw === 'string',
+  );
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<BatchItemProgress[]>([]);
+  const [isBatchOpen, setIsBatchOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false); 
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [activeSlideIdx, setActiveSlideIdx] = useState(0);
+  const [characters, setCharactersState] = useFlowState<Character[]>(
+    'retention.characters.v1',
+    [],
+    (raw): raw is Character[] => Array.isArray(raw),
+  );
+  const setCharacters = useCallback((updater: Character[] | ((prev: Character[]) => Character[])) => {
+    setCharactersState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      return next.map((c) => ({ ...c, base64: '' }));
+    });
+  }, [setCharactersState]);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
+  const [voiceLibrary, setVoiceLibrary] = useState<AudioReference[]>([]);
+  const [musicLibrary, setMusicLibrary] = useState<MusicTrack[]>(STOCK_MUSIC_LIBRARY);
+  const [sfxLibrary, setSfxLibrary] = useState<SfxItem[]>([]);
+  const [soundtrackVolume, setSoundtrackVolume] = useState(0.4);
+  const DEFAULT_PROJECT: VideoProject = {
+    title: 'New Retention Plan',
+    soundtrack: '',
+    accentFont: 'Google Sans',
+    stylePreset: 'Cinematic Realistic',
+    aspectRatio: '16:9',
+    targetPlatform: 'YouTube',
+    isUploadedVideoProject: false,
+    autoSyncDurations: true,
+    globalVfx: 'none',
+    globalTransition: 'fade',
+    globalTransitionDuration: 1.0,
+    autoTransitionSfx: true,
+    slides: [],
+    avatarEnabled: false,
+    avatarImage: 'sophia',
+    mood: 'Cinematic',
+    productionModel: 'Omni 1.1 Flash',
+    showFilmGrain: true,
+    showLetterbox: true,
+    globalVocalEnabled: true,
+    visualMarkerIntensity: 80,
+    characterConsistencyMode: 'none',
+    chainFromPreviousEndFrame: true,
+    decoupleEnvironment: true,
+    locationVariety: 'dynamic',
+    subtitleSettings: {
+      enabled: true,
+      fontFamily: 'Google Sans',
+      fontSize: 24,
+      fontColor: '#ffffff',
+      alignment: 'center',
+      verticalMargin: 60,
+      viralPreset: 'mrbeast'
+    }
+  };
+  const [project, setProjectState] = useFlowState<VideoProject>(
+    'retention.project.v1',
+    DEFAULT_PROJECT,
+    (raw): raw is VideoProject => !!raw && typeof raw === 'object' && Array.isArray((raw as VideoProject).slides),
+  );
+  const setProject = useCallback((updater: VideoProject | ((prev: VideoProject) => VideoProject)) => {
+    setProjectState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      return {
+        ...next,
+        slides: next.slides.map((s) => ({
+          ...s,
+          imageSrc: s.mediaId ? undefined : s.imageSrc,
+        })),
+      };
+    });
+  }, [setProjectState]);
+  const [resolvedSlideUrls, setResolvedSlideUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let cancelled = false;
+    const mediaIds = project.slides.map((s) => s.mediaId).filter((id): id is string => Boolean(id));
+    for (const mediaId of mediaIds) {
+      if (resolvedSlideUrls[mediaId]) continue;
+      resolveMediaUrl(mediaId)
+        .then((url) => {
+          if (!cancelled) {
+            setResolvedSlideUrls((prev) => ({ ...prev, [mediaId]: url }));
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [project.slides, resolvedSlideUrls]);
+  const hydratedProject: VideoProject = {
+    ...project,
+    slides: project.slides.map((s) => ({
+      ...s,
+      imageSrc: s.mediaId ? (resolvedSlideUrls[s.mediaId] || s.imageSrc) : s.imageSrc,
+    })),
+  };
+  const [voiceSettings, setVoiceSettings] = useFlowState<VoiceSettings>(
+    'retention.voice.v1',
+    {
+      provider: 'realistic', 
+      gender: 'female', 
+      language: 'English', 
+      accent: 'US', 
+      rate: 1.0,
+      geminiVoice: 'Nyla',
+      voiceId: 'nyla'
+    },
+    (raw): raw is VoiceSettings => !!raw && typeof raw === 'object' && typeof (raw as VoiceSettings).rate === 'number',
+  );
+  const handleImportMusic = async (isInstrumental: boolean) => {
+    try {
+      const item = await Flow.media.select({ filter: 'audio' });
+      const newTrack: MusicTrack = {
+        id: item.mediaId,
+        name: item.name || 'Imported Track',
+        artist: 'User Library',
+        base64: item.base64,
+        mimeType: item.mimeType,
+        isInstrumental
+      };
+      setMusicLibrary(prev => [newTrack, ...prev]);
+      setStatus(`Imported: ${newTrack.name}`);
+      setTimeout(() => setStatus(null), 3000);
+    } catch (err) {}
+  };
+  const handleImportSfx = async () => {
+    try {
+      const item = await Flow.media.select({ filter: 'audio' });
+      const newItem: SfxItem = {
+        id: item.mediaId,
+        name: item.name || 'SFX Hit',
+        base64: item.base64,
+        mimeType: item.mimeType
+      };
+      setSfxLibrary(prev => [newItem, ...prev]);
+    } catch (err) {}
+  };
+  useEffect(() => {
+    const handleOffline = () => { setError("Network Disconnected. Don't worry, all current clips and videos remain safe in the app."); };
+    const handleOnline = () => { setError(null); setStatus("Network connection restored."); setTimeout(() => setStatus(null), 3000); };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+  const handleSelectStudioMode = useCallback((mode: StudioMode) => {
+    setError(null);
+    setStudioMode(mode);
+  }, []);
+  const handleGeneratePlan = async (p: string, st: string, dur: number, ar: AspectRatioType, plat: string, target: string, formatName: string) => {
+    setIsGenerating(true);
+    try {
+      const format = VIDEO_FORMATS.find(f => f.label === formatName) || VIDEO_FORMATS[0];
+      const { text: plan } = await Flow.generate.text(
+        `Director plan for a ${dur}s video about "${p}". 
+         Field Selection (Format): ${formatName} (Structure: ${format.structure}). 
+         Style Selection: "${st}". 
+         Production Target: ${target}.
+         CRITICAL STORYLINE VARIETY: Vary environments and locations dynamically according to the story.
+         Output XML format:
+         <scenes>
+           <scene>
+             <title>X</title>
+             <location>Distinct environmental location</location>
+             <vo>Narration</vo>
+             <prompt>Prompt describing characters in this specific new environment</prompt>
+             <sub>Subtitle</sub>
+             <text>On screen text</text>
+             <dur>6</dur>
+           </scene>
+         </scenes>`, 
+        { thinkingLevel: 'medium' }
+      );
+      const sceneMatches = [...plan.matchAll(/<scene>([\s\S]*?)<\/scene>/gi)];
+      const rawSlides: Slide[] = sceneMatches.map((m, idx) => {
+        const c = m[1];
+        return {
+          id: crypto.randomUUID(),
+          title: c.match(/<title>([\s\S]*?)<\/title>/i)?.[1].trim() || `Slate ${idx+1}`,
+          location: c.match(/<location>([\s\S]*?)<\/location>/i)?.[1].trim() || `Location ${idx+1}`,
+          duration: parseInt(c.match(/<dur>([\s\S]*?)<\/dur>/i)?.[1].trim() || "6"),
+          voiceover: c.match(/<vo>([\s\S]*?)<\/vo>/i)?.[1].trim() || "",
+          vocalEnabled: project.globalVocalEnabled,
+          subtitle: c.match(/<sub>([\s\S]*?)<\/sub>/i)?.[1].trim() || "",
+          onScreenText: c.match(/<text>([\s\S]*?)<\/text>/i)?.[1].trim() || "",
+          filter: 'none', transition: project.globalTransition, transitionDuration: project.globalTransitionDuration,
+          sfx: 'none', sfxTriggerTime: 0, imagePrompt: c.match(/<prompt>([\s\S]*?)<\/prompt>/i)?.[1].trim() || "Cinematic shot",
+          generationPreference: target as any,
+          decoupleEnvironment: true
+        };
+      });
+      const finalSlides = prepareProjectForProduction(rawSlides, voiceSettings.rate, project.autoSyncDurations, dur);
+      setProject({ ...project, title: p.slice(0, 30), slides: finalSlides, stylePreset: st, aspectRatio: ar, targetPlatform: plat });
+    } catch (err: any) { setError(`Plan Error: ${err.message}`); } finally { setIsGenerating(false); }
+  };
+  const resolveSceneCharacters = (slide: Slide) => {
+    const mode: CharacterConsistencyMode = slide.characterConsistencyMode || project.characterConsistencyMode || 'none';
+    const primId = slide.characterId || project.primaryCharacterId;
+    const secId = slide.secondaryCharacterId || project.secondaryCharacterId;
+    const primChar = characters.find(c => c.id === primId);
+    const secChar = characters.find(c => c.id === secId);
+    const refIds: string[] = [];
+    const charNames: string[] = [];
+    if (mode === 'primary' && primChar) {
+      refIds.push(primChar.mediaId);
+      charNames.push(`Primary lead character: ${primChar.name} (${primChar.traits.join(', ')})`);
+    } else if (mode === 'secondary' && secChar) {
+      refIds.push(secChar.mediaId);
+      charNames.push(`Secondary co-star character: ${secChar.name} (${secChar.traits.join(', ')})`);
+    } else if (mode === 'both') {
+      if (primChar) {
+        refIds.push(primChar.mediaId);
+        charNames.push(`Primary lead character: ${primChar.name} (${primChar.traits.join(', ')})`);
+      }
+      if (secChar && secChar.id !== primChar?.id) {
+        refIds.push(secChar.mediaId);
+        charNames.push(`Secondary co-star character: ${secChar.name} (${secChar.traits.join(', ')})`);
+      }
+    } else if (primChar) {
+      refIds.push(primChar.mediaId);
+      charNames.push(`Character: ${primChar.name} (${primChar.traits.join(', ')})`);
+    }
+    const locationPart = slide.location ? `Specific scene location: "${slide.location}".` : '';
+    const decoupleInstruction = (slide.decoupleEnvironment !== false && project.decoupleEnvironment !== false)
+      ? "DYNAMIC ENVIRONMENT DIRECTIVE: Retain character face and clothing identity strictly from the reference image, but COMPLETELY CHANGE AND ADAPT the background environment, room, and location according to this scene's narrative context. Do NOT copy or inherit the background room/decor from reference images."
+      : "";
+    return {
+      referenceImageMediaIds: refIds.length > 0 ? refIds : undefined,
+      characterDnaPrompt: charNames.length > 0 
+        ? `Subject Continuity: Strictly keep face, features, hairstyle, and wardrobe consistent for ${charNames.join(' and ')}. ${locationPart} ${decoupleInstruction}` 
+        : (locationPart ? `${locationPart} ${decoupleInstruction}` : '')
+    };
+  };
+  const produceSlideMedia = async (slide: Slide, previousEndFrameMediaId?: string) => {
+    const modelAR = project.aspectRatio === '9:16' ? '9:16' : '16:9';
+    const moodSuffix = MOOD_PRESETS.find(m => m.id === project.mood)?.suffix || '';
+    const globalStylePrompt = STYLE_PRESETS.find(p => p.label === project.stylePreset)?.prompt || project.stylePreset;
+    const finalDuration = snapDurationForNarration(slide.duration);
+    
+    const { referenceImageMediaIds, characterDnaPrompt } = resolveSceneCharacters(slide);
+    
+    let vocalInstruction = "";
+    if (slide.vocalEnabled && slide.voiceover) {
+       const persona = getPersonaByGender(slide.voiceGender || voiceSettings.gender, slide.voicePersona || voiceSettings.geminiVoice);
+       vocalInstruction = `STRICT VOICE CONSISTENCY: Use the exact same ${persona.gender} narrator voice (${persona.name}), identical pitch, timbre, cadence, and accent across every scene. [VOCAL_DNA: ${persona.name} | ${persona.gender}] Script: "${slide.voiceover}".`;
+    } else vocalInstruction = "No vocal.";
+    const textInstruction = (project.subtitleSettings.enabled && slide.onScreenText) 
+      ? `Bake text: "${slide.onScreenText}".` : "No text pixels.";
+    const pref = slide.generationPreference || 'video';
+    const isNewLocation = !!slide.location && slide.location.trim().length > 0;
+    const shouldChain = !isNewLocation && (slide.chainFromPreviousEndFrame !== undefined 
+      ? slide.chainFromPreviousEndFrame 
+      : (project.chainFromPreviousEndFrame !== false && !!previousEndFrameMediaId));
+    if (pref === 'still') {
+      const result = await Flow.generate.image({
+        prompt: `${slide.imagePrompt || slide.title}. ${characterDnaPrompt} ${textInstruction} ${moodSuffix}. ${globalStylePrompt} style. NO TEXT PIXELS.`.trim(),
+        modelDisplayName: '🍌 Nano Banana 2.1',
+        aspectRatio: project.aspectRatio === '1:1' ? '1:1' : project.aspectRatio === '9:16' ? '9:16' : '16:9',
+        referenceImageMediaIds
+      });
+      return { mediaId: result.mediaId, isVideo: false, finalDuration: 3 };
+    } else {
+      const videoOptions: any = {
+        prompt: `${slide.imagePrompt || slide.title}. ${characterDnaPrompt} ${textInstruction} ${moodSuffix}. ${globalStylePrompt} style. ${vocalInstruction}`.trim(),
+        modelDisplayName: project.productionModel,
+        aspectRatio: modelAR,
+        durationSeconds: finalDuration
+      };
+      if (shouldChain && previousEndFrameMediaId) {
+        videoOptions.firstFrameImageMediaId = previousEndFrameMediaId;
+      } else if (referenceImageMediaIds && referenceImageMediaIds.length > 0) {
+        videoOptions.referenceImageMediaIds = referenceImageMediaIds;
+      }
+      const result = await Flow.generate.video(videoOptions);
+      return { mediaId: result.mediaId, isVideo: true, finalDuration };
+    }
+  };
+  const handleProduceScene = async (index: number) => {
+    const slide = hydratedProject.slides[index];
+    if (!slide) return;
+    setIsGenerating(true);
+    setStatus(`Rendering scene ${index + 1}...`);
+    try {
+      let prevEndFrameMediaId: string | undefined;
+      const prevSlide = index > 0 ? hydratedProject.slides[index - 1] : null;
+      const isNewLocation = !!slide.location && slide.location.trim().length > 0;
+      if (!isNewLocation && prevSlide && prevSlide.imageSrc && (slide.chainFromPreviousEndFrame ?? project.chainFromPreviousEndFrame)) {
+        setStatus("Extracting previous scene's end frame for seamless continuity...");
+        const frame = await extractAndUploadLastFrame(prevSlide.imageSrc);
+        if (frame) prevEndFrameMediaId = frame.mediaId;
+      }
+      setStatus(`Generating Scene ${index + 1}...`);
+      const { mediaId, isVideo, finalDuration } = await produceSlideMedia(slide, prevEndFrameMediaId);
+      setProject(prev => {
+        const newSlides = [...prev.slides];
+        newSlides[index] = { ...newSlides[index], mediaId, duration: finalDuration };
+        return { ...prev, slides: newSlides };
+      });
+      const url = await resolveMediaUrl(mediaId);
+      setResolvedSlideUrls(prev => ({ ...prev, [mediaId]: url }));
+      const historyItem: HistoryItem = {
+        id: crypto.randomUUID(), name: slide.title, mediaId, base64: '', mimeType: isVideo ? 'video/mp4' : 'image/png',
+        type: isVideo ? 'video' : 'image', prompt: slide.imagePrompt || slide.title, onScreenText: slide.onScreenText, mode: 'timeline', duration: finalDuration, timestamp: Date.now()
+      };
+      setHistory(prev => [historyItem, ...prev]);
+      setStatus("Scene produced successfully.");
+      setTimeout(() => setStatus(null), 3000);
+    } catch (err: any) { 
+      setError(err.message); 
+    } finally { 
+      setIsGenerating(false); 
+    }
+  };
+  const handleBatchProduce = async () => {
+    if (project.slides.length === 0) return;
+    setIsBatchOpen(true);
+    const optimizedSlides = prepareProjectForProduction(project.slides, voiceSettings.rate, project.autoSyncDurations);
+    setBatchProgress(optimizedSlides.map(s => ({ slideId: s.id, title: s.title, status: 'idle' })));
+    
+    let lastRenderedMediaSrc: string | null = null;
+    try {
+      for (let i = 0; i < optimizedSlides.length; i++) {
+        const slide = optimizedSlides[i];
+        setBatchProgress(prev => prev.map((p, idx) => idx === i ? { ...p, status: slide.generationPreference === 'still' ? 'image' : 'video' } : p));
+        
+        let endFrameMediaId: string | undefined;
+        const isNewLocation = !!slide.location && slide.location.trim().length > 0;
+        const shouldChain = !isNewLocation && (slide.chainFromPreviousEndFrame !== undefined 
+          ? slide.chainFromPreviousEndFrame 
+          : (project.chainFromPreviousEndFrame !== false && i > 0));
+        if (shouldChain && lastRenderedMediaSrc) {
+          const frame = await extractAndUploadLastFrame(lastRenderedMediaSrc);
+          if (frame) endFrameMediaId = frame.mediaId;
+        }
+        const { mediaId, isVideo, finalDuration } = await produceSlideMedia(slide, endFrameMediaId);
+        setProject(prev => {
+          const newSlides = [...prev.slides];
+          newSlides[i] = { ...newSlides[i], mediaId, duration: finalDuration };
+          return { ...prev, slides: newSlides };
+        });
+        const resolvedUrl = await resolveMediaUrl(mediaId);
+        lastRenderedMediaSrc = resolvedUrl;
+        setResolvedSlideUrls(prev => ({ ...prev, [mediaId]: resolvedUrl }));
+        const historyItem: HistoryItem = {
+          id: crypto.randomUUID(), name: slide.title, mediaId, base64: '', mimeType: isVideo ? 'video/mp4' : 'image/png',
+          type: isVideo ? 'video' : 'image', prompt: slide.imagePrompt || slide.title, mode: 'batch', duration: finalDuration, timestamp: Date.now()
+        };
+        setHistory(prev => [historyItem, ...prev]);
+        setBatchProgress(prev => prev.map((p, idx) => idx === i ? { ...p, status: 'done', result: historyItem } : p));
+      }
+    } catch (err: any) { 
+      setError(err.message); 
+    }
+  };
+  const handleStudioCapture = (item: HistoryItem | HistoryItem[]) => {
+    const items = Array.isArray(item) ? item : [item];
+    setHistory(prev => [...items, ...prev]);
+    if (project.slides.length === 0 && items.length > 0) {
+      setProject(prev => ({ 
+        ...prev, 
+        slides: items.map(clip => ({
+          id: crypto.randomUUID(), title: clip.name, duration: clip.duration || 6, voiceover: '', vocalEnabled: true,
+          subtitle: '', onScreenText: clip.onScreenText || '', mediaId: clip.mediaId,
+          imageSrc: clip.mediaId ? undefined : (clip.base64 ? `data:${clip.mimeType};base64,${clip.base64}` : undefined),
+          imagePrompt: clip.prompt,
+          filter: 'none', transition: 'fade', transitionDuration: 1.0, sfx: 'none', sfxTriggerTime: 0,
+          generationPreference: clip.type === 'video' ? 'video' : 'still'
+        }))
+      }));
+    }
+    setStudioMode(null);
+  };
+  const handleMasterVideoSaved = (master: { base64: string; mediaId: string; mimeType: string; timestamp: number }) => {
+    setProject(prev => ({
+      ...prev,
+      exportedMasterVideo: master
+    }));
+    setStatus("Master video auto-saved to Media Gallery and cached in project!");
+    setTimeout(() => setStatus(null), 4000);
+  };
+  const handleQuickDownloadMaster = async () => {
+    if (!project.exportedMasterVideo?.base64) return;
+    try {
+      const safeTitle = (project.title || "vidcine-production")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "-")
+        .replace(/-+/g, "-")
+        .slice(0, 30);
+      await Flow.download({
+        base64: project.exportedMasterVideo.base64,
+        mimeType: "video/mp4",
+        filename: `${safeTitle || 'video'}_master.mp4`
+      });
+      setStatus("Download started successfully!");
+      setTimeout(() => setStatus(null), 3000);
+    } catch (err: any) {
+      setError(`Download failed: ${err.message}. Your master is still safely stored in the Media Gallery!`);
+    }
+  };
+  return (
+    <div className="flex h-screen w-screen bg-[#050505] text-white overflow-hidden relative">
+      {project.slides.length === 0 ? (
+        <WelcomeScreen onSelectMode={handleSelectStudioMode} onGenerate={handleGeneratePlan} isGenerating={isGenerating} error={error} onStartOnboarding={() => setShowOnboarding(true)} />
+      ) : (
+        <div className="flex-1 flex flex-col md:flex-row h-full min-h-0 overflow-hidden w-full">
+          <div className="order-2 md:order-1 flex-1 min-h-0 overflow-y-auto w-full md:w-80 md:flex-none md:shrink-0 md:h-full">
+            <SidebarEditor project={hydratedProject} activeSlideIdx={activeSlideIdx} onUpdateProject={setProject} voiceSettings={voiceSettings} setVoiceSettings={setVoiceSettings} soundtrackVolume={soundtrackVolume} setSoundtrackVolume={setSoundtrackVolume} mode="properties" onGoHome={() => setProject({ ...project, slides: [] })} characters={characters} setCharacters={setCharacters} selectedCharacterId={selectedCharacterId} setSelectedCharacterId={setSelectedCharacterId} voiceLibrary={voiceLibrary} setVoiceLibrary={setVoiceLibrary} musicLibrary={musicLibrary} setMusicLibrary={setMusicLibrary} sfxLibrary={sfxLibrary} setSfxLibrary={setSfxLibrary} onOpenStudioForReplace={() => setStudioMode('characters')} onProduceScene={handleProduceScene} isProducingScene={isGenerating} onAddMusic={handleImportMusic} onAddSfx={handleImportSfx} />
+          </div>
+          <div className="order-1 md:order-2 shrink-0 min-h-[240px] max-h-[55vh] md:max-h-none md:min-h-0 md:flex-1 flex flex-col bg-[#050505] overflow-y-auto relative dark-scrollbar">
+            
+            {/* Persisted Master Video Recovery Bar */}
+            {project.exportedMasterVideo?.base64 && (
+              <div className="bg-emerald-950/60 border-b border-emerald-500/30 px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 z-30 backdrop-blur-md">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                    <span className="material-symbols-outlined text-[16px]">cloud_done</span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-black text-emerald-300 uppercase tracking-wider">Whole Master Video Preserved</span>
+                    <span className="text-[10px] text-white/50 ml-2 hidden sm:inline">Saved to Media Gallery • Ready to download anytime</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button 
+                    onClick={handleQuickDownloadMaster}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black uppercase text-[10px] tracking-wider transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">download</span>
+                    Download Video
+                  </button>
+                  <button 
+                    onClick={() => setIsExporting(true)}
+                    className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold uppercase text-[10px] tracking-wider transition-all cursor-pointer"
+                  >
+                    View Export
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="flex-1 relative flex flex-col items-center justify-center p-2 md:p-4 min-h-[200px] md:min-h-[400px]">
+               <CanvasPlayer project={hydratedProject} activeSlideIdx={activeSlideIdx} setActiveSlideIdx={setActiveSlideIdx} isPlaying={isPlaying} setIsPlaying={setIsPlaying} currentTime={currentTime} setCurrentTime={setCurrentTime} voiceSettings={voiceSettings} soundtrackVolume={soundtrackVolume} musicLibrary={musicLibrary} />
+            </div>
+            <div className="p-2 md:p-4 bg-slate-900 border-t border-white/5 min-h-[160px] md:min-h-[320px] shrink-0">
+               <AdvancedTimeline project={hydratedProject} activeSlideIdx={activeSlideIdx} setActiveSlideIdx={setActiveSlideIdx} onUpdateProject={setProject} isPlaying={isPlaying} currentTime={currentTime} setCurrentTime={setCurrentTime} voiceSettings={voiceSettings} setVoiceSettings={setVoiceSettings} onExport={() => setIsExporting(true)} onBatchProduce={handleBatchProduce} onGoHome={() => setProject({ ...project, slides: [] })} onOpenStoryboard={() => setStudioMode('storyboard')} onProduceScene={handleProduceScene} />
+            </div>
+          </div>
+        </div>
+      )}

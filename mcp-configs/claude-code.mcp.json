@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "vidcine-flow-studio": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_VIDCINE_LOCAL_TOKEN"
+      }
+    }
+  }
+}

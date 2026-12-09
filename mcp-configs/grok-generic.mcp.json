@@ -1,0 +1,14 @@
+{
+  "server": {
+    "name": "vidcine-flow-studio",
+    "protocol": "mcp-jsonrpc-2.0",
+    "transport": "streamable-http",
+    "endpoint": "http://localhost:3000/api/mcp",
+    "manifest": "http://localhost:3000/api/mcp/manifest",
+    "auth": {
+      "type": "bearer",
+      "header": "Authorization",
+      "value": "Bearer YOUR_VIDCINE_LOCAL_TOKEN"
+    }
+  }
+}

@@ -1,0 +1,65 @@
+[build]
+  command = "npm run build:netlify"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+  VITE_BASE_PATH = "/flowstudio/"
+  APP_URL = "https://vidcine.com/flowstudio"
+
+[functions]
+  node_bundler = "esbuild"
+
+# 1. API & MCP Server routes (Netlify Functions)
+[[redirects]]
+  from = "/flowstudio/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# 2. Static Vite bundle & copied studio image assets under /flowstudio/
+[[redirects]]
+  from = "/flowstudio/assets/*"
+  to = "/assets/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/flowstudio/src/assets/*"
+  to = "/src/assets/:splat"
+  status = 200
+  force = true
+
+# 3. Subpath SPA routing for https://vidcine.com/flowstudio
+[[redirects]]
+  from = "/flowstudio"
+  to = "/flowstudio/"
+  status = 301
+
+[[redirects]]
+  from = "/flowstudio/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/"
+  to = "/flowstudio/"
+  status = 302
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

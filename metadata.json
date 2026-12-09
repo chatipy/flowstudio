@@ -1,0 +1,6 @@
+{
+  "name": "VidCine Flow Studio",
+  "description": "AI-powered video production, storyboard, character consistency, and timeline editing studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

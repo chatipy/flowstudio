@@ -1,0 +1,7 @@
+# OpenAI Codex MCP server configuration (~/.codex/config.toml)
+# Zero cloud API keys required inside VidCine Flow Studio.
+# Mint a local scoped bearer token in VidCine -> Agent Connectors -> Access Tokens.
+
+[mcp_servers.vidcine_flow_studio]
+url = "http://localhost:3000/api/mcp"
+bearer_token_env_var = "VIDCINE_CONNECTOR_TOKEN"
