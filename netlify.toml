@@ -24,7 +24,7 @@
   status = 200
   force = true
 
-# 2. Static Vite bundle & copied studio image assets under /flowstudio/
+# 2. Static Vite bundle & studio image assets under /flowstudio/
 [[redirects]]
   from = "/flowstudio/assets/*"
   to = "/assets/:splat"
@@ -37,7 +37,7 @@
   status = 200
   force = true
 
-# 3. Subpath SPA routing for https://vidcine.com/flowstudio
+# 3. Single-page app & custom subpath fallback (no 404 errors)
 [[redirects]]
   from = "/flowstudio"
   to = "/index.html"
@@ -47,11 +47,6 @@
   from = "/flowstudio/*"
   to = "/index.html"
   status = 200
-
-[[redirects]]
-  from = "/"
-  to = "/flowstudio/"
-  status = 302
 
 [[redirects]]
   from = "/*"
