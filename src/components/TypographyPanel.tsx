@@ -1,11 +1,31 @@
 import React, { useMemo } from 'react';
-import { SubtitleSettings, OverlayPreset, Slide } from '../types';
+import {
+  SubtitleSettings,
+  OverlayPreset,
+  Slide,
+  KineticEntranceType,
+  KineticExitType,
+} from '../types';
 import {
   buildTimedSubtitleCues,
   generateSubtitleFromVoiceover,
   resolveSlideSubtitleSource,
 } from '../utils/SubtitleEngine';
-import { SectionLabel, FieldDropdown, RangeSlider, SegmentedToggle, PillButton, TextInput } from './Primitives';
+import {
+  KINETIC_ENTRANCE_OPTIONS,
+  KINETIC_EXIT_OPTIONS,
+  KINETIC_TYPOGRAPHY_PRESETS,
+  resolveSlideKineticConfig,
+} from '../utils/KineticTypographyEngine';
+import {
+  SectionLabel,
+  FieldDropdown,
+  RangeSlider,
+  SegmentedToggle,
+  PillButton,
+  TextInput,
+  DragNumberField,
+} from './Primitives';
 
 interface TypographyPanelProps {
   settings: SubtitleSettings;
@@ -13,6 +33,13 @@ interface TypographyPanelProps {
   activeSlide?: Slide;
   onUpdateActiveSlide?: (patch: Partial<Slide>) => void;
   onAutoGenerateAll?: () => void;
+  onPreviewKinetic?: () => void;
+  onApplyKineticToAll?: (
+    entrance: KineticEntranceType,
+    exit: KineticExitType,
+    duration: number,
+  ) => void;
+  onAutoFlowKinetic?: () => void;
 }
 
 const VIRAL_PRESETS: { id: OverlayPreset; label: string; icon: string }[] = [
@@ -39,6 +66,9 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({
   activeSlide,
   onUpdateActiveSlide,
   onAutoGenerateAll,
+  onPreviewKinetic,
+  onApplyKineticToAll,
+  onAutoFlowKinetic,
 }) => {
   const update = (patch: Partial<SubtitleSettings>) => onChange({ ...settings, ...patch });
 
@@ -49,6 +79,13 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({
     [effectiveSource, activeSlide?.duration, settings.viralPreset],
   );
 
+  const kineticConfig = useMemo(
+    () => resolveSlideKineticConfig(activeSlide),
+    [activeSlide],
+  );
+
+  const slideDuration = Math.max(2, activeSlide?.duration || 6);
+
   const isCustomOverride =
     Boolean(activeSlide?.subtitle?.trim()) &&
     Boolean(voiceoverSubtitle) &&
@@ -56,6 +93,163 @@ export const TypographyPanel: React.FC<TypographyPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-5 w-full">
+      {/* Kinetic Typography Entrance & Exit Presets */}
+      {activeSlide && onUpdateActiveSlide && (
+        <div className="flex flex-col gap-3 pb-4 border-b border-white/10">
+          <div className="flex items-center justify-between gap-2">
+            <SectionLabel>Kinetic Text Motion</SectionLabel>
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!activeSlide.hideOnScreenText}
+                onChange={(e) => onUpdateActiveSlide({ hideOnScreenText: !e.target.checked })}
+                className="accent-indigo-500"
+              />
+              <span>Show Headline</span>
+            </label>
+          </div>
+
+          {/* Curated Entrance + Exit Preset Grid */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {KINETIC_TYPOGRAPHY_PRESETS.map((preset) => {
+              const active = kineticConfig.presetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.description}
+                  onClick={() => {
+                    onUpdateActiveSlide({
+                      onScreenTextAnimation: preset.entrance,
+                      onScreenTextExitAnimation: preset.exit,
+                      onScreenTextKineticDuration: preset.duration,
+                      hideOnScreenText: false,
+                    });
+                    onPreviewKinetic?.();
+                  }}
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                    active
+                      ? 'bg-indigo-500/20 border-indigo-400/60 text-white'
+                      : 'bg-[#141720] border-white/10 text-zinc-300 hover:border-white/20 hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`material-symbols-outlined text-[15px] shrink-0 ${
+                      active ? 'text-indigo-300' : 'text-zinc-400'
+                    }`}
+                  >
+                    {preset.icon}
+                  </span>
+                  <span className="text-[11px] font-semibold truncate">{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Independent Entrance & Exit Selectors */}
+          <div className="flex flex-col gap-2.5 pt-0.5">
+            <FieldDropdown
+              label="Entrance Animation"
+              value={kineticConfig.entrance}
+              options={KINETIC_ENTRANCE_OPTIONS.map((o) => ({ label: o.label, value: o.id }))}
+              onChange={(v) => {
+                onUpdateActiveSlide({ onScreenTextAnimation: v as KineticEntranceType });
+                onPreviewKinetic?.();
+              }}
+            />
+            <FieldDropdown
+              label="Exit Animation"
+              value={kineticConfig.exit}
+              options={KINETIC_EXIT_OPTIONS.map((o) => ({ label: o.label, value: o.id }))}
+              onChange={(v) => {
+                onUpdateActiveSlide({ onScreenTextExitAnimation: v as KineticExitType });
+                onPreviewKinetic?.();
+              }}
+            />
+          </div>
+
+          <RangeSlider
+            label="In / Out Duration"
+            value={Math.round(kineticConfig.duration * 100)}
+            min={20}
+            max={120}
+            unit="cs"
+            onChange={(v) =>
+              onUpdateActiveSlide({ onScreenTextKineticDuration: Math.round(v) / 100 })
+            }
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <DragNumberField
+              label="Headline In"
+              value={Number(kineticConfig.startSec.toFixed(1))}
+              min={0}
+              max={Math.max(0.5, Number((slideDuration - 0.6).toFixed(1)))}
+              step={0.1}
+              suffix="s"
+              onChange={(start) =>
+                onUpdateActiveSlide({
+                  onScreenTextStart: Math.max(0, Math.min(start, kineticConfig.endSec - 0.4)),
+                })
+              }
+            />
+            <DragNumberField
+              label="Headline Out"
+              value={Number(kineticConfig.endSec.toFixed(1))}
+              min={Number((kineticConfig.startSec + 0.4).toFixed(1))}
+              max={slideDuration}
+              step={0.1}
+              suffix="s"
+              onChange={(end) =>
+                onUpdateActiveSlide({
+                  onScreenTextEnd: Math.min(slideDuration, Math.max(end, kineticConfig.startSec + 0.4)),
+                })
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {onPreviewKinetic && (
+              <PillButton
+                variant="secondary"
+                icon="play_circle"
+                onClick={onPreviewKinetic}
+                className="!px-2 !py-1.5 justify-center"
+              >
+                Preview In/Out
+              </PillButton>
+            )}
+            {onApplyKineticToAll && (
+              <PillButton
+                variant="secondary"
+                icon="done_all"
+                onClick={() =>
+                  onApplyKineticToAll(
+                    kineticConfig.entrance,
+                    kineticConfig.exit,
+                    kineticConfig.duration,
+                  )
+                }
+                className="!px-2 !py-1.5 justify-center"
+              >
+                All Slides
+              </PillButton>
+            )}
+          </div>
+
+          {onAutoFlowKinetic && (
+            <PillButton
+              variant="secondary"
+              icon="auto_awesome_motion"
+              onClick={onAutoFlowKinetic}
+              className="w-full justify-center !py-1.5 !border-indigo-500/35 !text-indigo-200 hover:!bg-indigo-500/15"
+            >
+              Auto-Flow Kinetic Presets
+            </PillButton>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <SectionLabel>Auto Subtitles & Typography</SectionLabel>
         <button

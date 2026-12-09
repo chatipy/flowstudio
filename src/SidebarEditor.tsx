@@ -12,6 +12,8 @@ import {
   MoodType,
   TransitionType,
   VocalGender,
+  KineticEntranceType,
+  KineticExitType,
 } from './types';
 import {
   MOOD_PRESETS,
@@ -36,6 +38,11 @@ import { GlobalEffectsPanel } from './components/GlobalEffectsPanel';
 import { MusicSelector } from './components/MusicSelector';
 import { SfxLibrary } from './components/SfxLibrary';
 import { generateSubtitleFromVoiceover } from './utils/SubtitleEngine';
+import {
+  getContextualSfxForTransition,
+  getTransitionSfxProfile,
+  playTransitionSfx,
+} from './utils/TransitionSfxEngine';
 
 type TabKey = 'cast' | 'vocal' | 'type' | 'render' | 'audio';
 
@@ -50,6 +57,7 @@ interface SidebarEditorProps {
   onGenerateCharacter: () => void;
   onRemoveCharacter: (id: string) => void;
   onAnalyzeCharacter: (id: string) => void;
+  onAnchorCharacterAllShots: (id: string) => void;
   isAnalyzingChar: boolean;
   isGeneratingChar: boolean;
   voices: AudioReference[];
@@ -77,6 +85,16 @@ interface SidebarEditorProps {
   onUpdateGlobalEffects: (e: GlobalEffects) => void;
   onOpenTimelapseModal: () => void;
   onAutoGenerateSubtitles: () => void;
+  onApplyTransitionToAll: (transition: TransitionType, duration: number) => void;
+  onAutoFlowTransitions: () => void;
+  onSyncAllTransitionSfx: () => void;
+  onPreviewKinetic: () => void;
+  onApplyKineticToAll: (
+    entrance: KineticEntranceType,
+    exit: KineticExitType,
+    duration: number,
+  ) => void;
+  onAutoFlowKinetic: () => void;
 }
 
 const TABS: Array<{ id: TabKey; label: string; icon: string }> = [
@@ -98,6 +116,7 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
   onGenerateCharacter,
   onRemoveCharacter,
   onAnalyzeCharacter,
+  onAnchorCharacterAllShots,
   isAnalyzingChar,
   isGeneratingChar,
   voices,
@@ -125,6 +144,12 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
   onUpdateGlobalEffects,
   onOpenTimelapseModal,
   onAutoGenerateSubtitles,
+  onApplyTransitionToAll,
+  onAutoFlowTransitions,
+  onSyncAllTransitionSfx,
+  onPreviewKinetic,
+  onApplyKineticToAll,
+  onAutoFlowKinetic,
 }) => {
   const [activeTab, setActiveTab] = useState<TabKey>('cast');
 
@@ -193,6 +218,26 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
                   suffix="s"
                   onChange={(duration) => onUpdateSlide({ duration })}
                 />
+                {characters.length > 0 && (
+                  <FieldDropdown
+                    label="Shot Character Anchor"
+                    value={activeSlide.characterId || '__project__'}
+                    options={[
+                      { label: 'Follow Project Lead Lock', value: '__project__' },
+                      { label: 'None (Environment Only)', value: '__none__' },
+                      ...characters.map((c) => ({ label: `${c.name} (${c.role || 'cast'})`, value: c.id })),
+                    ]}
+                    onChange={(v) => {
+                      if (v === '__project__') {
+                        onUpdateSlide({ characterId: undefined, characterConsistencyMode: undefined });
+                      } else if (v === '__none__') {
+                        onUpdateSlide({ characterId: undefined, characterConsistencyMode: 'none' });
+                      } else {
+                        onUpdateSlide({ characterId: v, characterConsistencyMode: 'primary' });
+                      }
+                    }}
+                  />
+                )}
               </div>
             )}
 
@@ -207,6 +252,34 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
                 ]}
                 onChange={(v) => onUpdateProject({ characterConsistencyMode: v as CharacterConsistencyMode })}
               />
+              {(() => {
+                const leadChar =
+                  characters.find((c) => c.id === project.primaryCharacterId) || characters[0];
+                if (!leadChar) return null;
+                return (
+                  <div className="mt-1 p-2.5 rounded-xl bg-[#131724] border border-indigo-400/20 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-zinc-100 truncate">
+                        Lead Anchor: {leadChar.name}
+                      </span>
+                      <span className="font-mono text-[10px] text-indigo-300 shrink-0">
+                        {leadChar.traits.length} traits
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 leading-relaxed line-clamp-2">
+                      {leadChar.traits.join(' · ')}
+                    </p>
+                    <PillButton
+                      variant="secondary"
+                      icon="anchor"
+                      onClick={() => onAnchorCharacterAllShots(leadChar.id)}
+                      className="w-full justify-center !py-1.5 !text-[11px] !border-indigo-500/35 !text-indigo-200 hover:!bg-indigo-500/15"
+                    >
+                      Anchor {leadChar.name} Across All Shots
+                    </PillButton>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -239,6 +312,7 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
               onGenerate={onGenerateCharacter}
               onRemove={onRemoveCharacter}
               onAnalyze={onAnalyzeCharacter}
+              onAnchorAllShots={onAnchorCharacterAllShots}
               isAnalyzing={isAnalyzingChar}
               isGenerating={isGeneratingChar}
               compact
@@ -312,6 +386,9 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
               activeSlide={activeSlide}
               onUpdateActiveSlide={onUpdateSlide}
               onAutoGenerateAll={onAutoGenerateSubtitles}
+              onPreviewKinetic={onPreviewKinetic}
+              onApplyKineticToAll={onApplyKineticToAll}
+              onAutoFlowKinetic={onAutoFlowKinetic}
             />
           </>
         )}
@@ -353,12 +430,139 @@ export const SidebarEditor: React.FC<SidebarEditorProps> = ({
               onChange={(v) => onUpdateProject({ mood: v as MoodType })}
             />
 
-            <FieldDropdown
-              label="Shot Transition"
-              value={project.globalTransition}
-              options={TRANSITIONS.map((t) => ({ label: t.label, value: t.id }))}
-              onChange={(v) => onUpdateProject({ globalTransition: v as TransitionType })}
-            />
+            <div className="p-3 rounded-xl bg-[#141824] border border-white/10 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <SectionLabel>Cinematic Transitions</SectionLabel>
+                <span className="font-mono text-[10px] text-indigo-300 tabular-nums">
+                  {(activeSlide?.transitionDuration ?? project.globalTransitionDuration ?? 0.85).toFixed(2)}s
+                </span>
+              </div>
+
+              {activeSlide && (
+                <FieldDropdown
+                  label="Active Shot Incoming Cut"
+                  value={activeSlide.transition || project.globalTransition}
+                  options={TRANSITIONS.map((t) => ({ label: t.label, value: t.id }))}
+                  onChange={(v) => {
+                    const nextType = v as TransitionType;
+                    const patch: Partial<Slide> = { transition: nextType };
+                    if (project.autoTransitionSfx) {
+                      patch.sfx = getContextualSfxForTransition(nextType).id;
+                      patch.sfxTriggerTime = 0;
+                    }
+                    onUpdateSlide(patch);
+                  }}
+                />
+              )}
+
+              <FieldDropdown
+                label="Default Timeline Transition"
+                value={project.globalTransition}
+                options={TRANSITIONS.map((t) => ({ label: t.label, value: t.id }))}
+                onChange={(v) => onUpdateProject({ globalTransition: v as TransitionType })}
+              />
+
+              <RangeSlider
+                label="Transition Smoothness"
+                value={Math.round(
+                  (activeSlide?.transitionDuration ?? project.globalTransitionDuration ?? 0.85) * 100
+                )}
+                min={25}
+                max={180}
+                unit="cs"
+                onChange={(v) => {
+                  const sec = Math.round(v) / 100;
+                  onUpdateProject({ globalTransitionDuration: sec });
+                  if (activeSlide) onUpdateSlide({ transitionDuration: sec });
+                }}
+              />
+
+              <label className="flex items-center justify-between gap-2 pt-1 text-xs text-zinc-200 cursor-pointer">
+                <span className="truncate">Auto-Assign Contextual SFX</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(project.autoTransitionSfx)}
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    onUpdateProject({ autoTransitionSfx: enabled });
+                    if (enabled) onSyncAllTransitionSfx();
+                  }}
+                  className="accent-indigo-500"
+                />
+              </label>
+
+              {activeSlide && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#0d111c] border border-white/[0.07] text-[11px]">
+                  <div className="flex items-center gap-1.5 min-w-0 text-zinc-300">
+                    <span className="material-symbols-outlined text-[14px] text-amber-300 shrink-0">
+                      graphic_eq
+                    </span>
+                    <span className="truncate">
+                      {
+                        getTransitionSfxProfile(
+                          activeSlide.sfx,
+                          project.autoTransitionSfx
+                            ? ((activeSlide.transition || project.globalTransition) as TransitionType)
+                            : undefined
+                        ).shortLabel
+                      }
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sfx = getTransitionSfxProfile(
+                        activeSlide.sfx,
+                        (activeSlide.transition || project.globalTransition) as TransitionType
+                      );
+                      if (sfx.id !== 'none') {
+                        playTransitionSfx(
+                          sfx.id,
+                          activeSlide.transitionDuration ?? project.globalTransitionDuration ?? 0.85,
+                          0.7
+                        );
+                      }
+                    }}
+                    className="text-[10px] font-semibold text-amber-300 hover:text-amber-200 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Audition
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <PillButton
+                  variant="secondary"
+                  icon="done_all"
+                  onClick={() =>
+                    onApplyTransitionToAll(
+                      (activeSlide?.transition || project.globalTransition) as TransitionType,
+                      activeSlide?.transitionDuration ?? project.globalTransitionDuration ?? 0.85
+                    )
+                  }
+                  className="!px-2 !py-1.5 justify-center"
+                >
+                  All Cuts
+                </PillButton>
+                <PillButton
+                  variant="secondary"
+                  icon="movie_filter"
+                  onClick={onAutoFlowTransitions}
+                  className="!px-2 !py-1.5 justify-center !border-indigo-500/35 !text-indigo-200"
+                >
+                  Auto-Flow
+                </PillButton>
+              </div>
+
+              <PillButton
+                variant="secondary"
+                icon="graphic_eq"
+                onClick={onSyncAllTransitionSfx}
+                className="w-full justify-center !py-1.5 !border-amber-500/30 !text-amber-200 hover:!bg-amber-500/15"
+              >
+                Sync Contextual SFX to All Cuts
+              </PillButton>
+            </div>
 
             <FieldDropdown
               label="Production Engine"

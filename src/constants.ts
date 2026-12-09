@@ -37,6 +37,22 @@ export const STYLE_PRESETS = [
   { label: 'Anime Studio Cinema', prompt: 'High-budget theatrical anime cinematography, lush painted backgrounds, golden hour atmosphere' },
   { label: 'Architectural Minimal', prompt: 'Clean geometric framing, balanced natural light, muted neutral architectural tones, editorial polish' },
   { label: 'Cyberpunk Nocturne', prompt: 'Rain-slicked midnight metropolitan streets, moody amber and cyan reflections, wide anamorphic glass' },
+  { label: '2D Line Art & Flat Color', prompt: 'Clean editorial 2D vector ink line art with bold flat color blocks, mid-century palette, crisp graphic composition' },
+  { label: 'Vintage Illustration', prompt: 'Mid-century 1950s editorial lithograph and storybook print illustration, muted ochre and teal inks on aged paper grain' },
+  { label: 'Webcomic Explainer', prompt: 'Expressive multi-panel digital webcomic explainer illustration, clean cel-ink linework, dynamic visual diagrams and bold color clarity' },
+  { label: '2D Minimalist Webcomic Illustration', prompt: 'Minimalist monoline 2D webcomic art on warm off-white paper, clean sparse ink outlines, subtle pastel spot color and generous negative space' },
+  { label: 'Nature Timelapse', prompt: 'Sweeping intervalometer nature timelapse photography, moving cloud ribbons, shifting golden-hour to star-trail light across dramatic landscapes' },
+  { label: 'Modern Anime', prompt: 'High-budget contemporary theatrical anime cinematography, luminous sunset clouds, crisp cel shading, vivid atmospheric lens light' },
+  { label: 'Unreal Engine 5', prompt: 'Photorealistic Unreal Engine 5 Nanite and Lumen real-time 3D environment render, volumetric god rays, physically accurate reflections' },
+  { label: 'Stop Motion Animation', prompt: 'Handcrafted miniature stop-motion claymation and needle-felted wool diorama, warm miniature tungsten lighting, tactile macro shallow depth of field' },
+  { label: 'Dynamic Collage', prompt: 'Energetic mixed-media editorial zine collage, torn paper textures, halftone overlays, cut-out photography and bold graphic motion' },
+  { label: 'Erasure Animation', prompt: 'Expressive hand-drawn charcoal on textured rag paper erasure animation, visible smudged motion ghosts and carved white highlights' },
+  { label: 'Whiteboard Animation', prompt: 'Crisp studio dry-erase whiteboard explainer animation, hand-drawn black, blue, and red marker sketches building concepts step by step' },
+  { label: 'Ghibli Animation', prompt: 'Lush hand-painted gouache and poster-color Japanese animated film aesthetic, billowing summer cumulus clouds, windswept meadows, storybook warmth' },
+  { label: 'Vox Style Animation', prompt: 'Editorial news-explainer motion graphics, textured archival halftone paper collage, topographic map lines, golden yellow and crimson highlighter strokes' },
+  { label: 'Rotoscope Animation', prompt: 'Expressive hand-traced rotoscope animation over live-action motion, vibrating dark ink outlines and segmented painterly color planes' },
+  { label: 'Clay Animation', prompt: 'Handcrafted claymation stop-motion animation, sculpted polymer clay characters with tactile thumbprint texture and warm miniature studio lighting' },
+  { label: 'Japanese Classic Manga', prompt: 'Classic black-and-white Japanese manga illustration, crisp G-pen ink linework, halftone screentone shading, dramatic wind and ink brushwork' },
 ];
 
 export const STICKMAN_VARIANTS = [
@@ -64,6 +80,7 @@ export const VIDEO_PRESETS = [
   { category: 'Viral Shorts', label: 'Psychology Fact Breakdown', prompt: 'Visual metaphor storytelling with bold on-screen punchlines' },
   { category: 'Commercial', label: 'Luxury Product Hero Reveal', prompt: 'Macro studio sweep with controlled rim light and crisp reflections' },
   { category: 'Explainer', label: 'Stickman Concept Breakdown', prompt: 'Step-by-step stickman diagram animation explaining complex ideas simply' },
+  { category: 'Storybook', label: 'Soft Watercolor & Ink Fable', prompt: 'Hand-painted editorial soft watercolor washes and delicate archival ink illustrations with serene storybook pacing' },
   { category: 'Lifestyle', label: 'Cinematic Travel Diary', prompt: 'Warm handheld exploration clips cutting on natural rhythm' },
 ];
 
@@ -125,15 +142,111 @@ export const MASTER_MODELS = [
   'Documentary Master',
 ];
 
-export const TRANSITIONS: { id: TransitionType; label: string }[] = [
-  { id: 'none', label: 'Hard Cut' },
-  { id: 'fade', label: 'Crossfade' },
-  { id: 'dissolve', label: 'Film Dissolve' },
-  { id: 'wipeleft', label: 'Wipe Left' },
-  { id: 'wiperight', label: 'Wipe Right' },
-  { id: 'wipeup', label: 'Wipe Up' },
-  { id: 'circleopen', label: 'Iris Open' },
-  { id: 'radial', label: 'Radial Sweep' },
+export const TRANSITIONS: {
+  id: TransitionType;
+  label: string;
+  shortLabel: string;
+  icon: string;
+  description: string;
+}[] = [
+  {
+    id: 'dissolve',
+    label: 'Film Dissolve',
+    shortLabel: 'Dissolve',
+    icon: 'blur_on',
+    description: 'Organic cinema cross-dissolve with gentle lens breath',
+  },
+  {
+    id: 'fade',
+    label: 'Velvet Crossfade',
+    shortLabel: 'Crossfade',
+    icon: 'gradient',
+    description: 'Silky opacity blend between consecutive frames',
+  },
+  {
+    id: 'dip_black',
+    label: 'Dip to Black',
+    shortLabel: 'Dip Black',
+    icon: 'contrast',
+    description: 'Theatrical fade down into obsidian and rise into the next shot',
+  },
+  {
+    id: 'light_leak',
+    label: 'Anamorphic Film Burn',
+    shortLabel: 'Film Burn',
+    icon: 'flare',
+    description: 'Warm amber-crimson celluloid light leak bloom across the cut',
+  },
+  {
+    id: 'whip_pan',
+    label: 'Whip Pan Blur',
+    shortLabel: 'Whip Pan',
+    icon: 'double_arrow',
+    description: 'Fast horizontal camera whip with directional motion blur',
+  },
+  {
+    id: 'zoom_morph',
+    label: 'Optical Zoom Push',
+    shortLabel: 'Zoom Push',
+    icon: 'zoom_in',
+    description: 'Seamless forward dolly push morphing into the incoming shot',
+  },
+  {
+    id: 'luma_flash',
+    label: 'Shutter Exposure Flash',
+    shortLabel: 'Flash Cut',
+    icon: 'flash_on',
+    description: 'Crisp high-key overexposure camera shutter flash',
+  },
+  {
+    id: 'circleopen',
+    label: 'Cinematic Iris Open',
+    shortLabel: 'Iris Open',
+    icon: 'adjust',
+    description: 'Expanding circular aperture lens reveal',
+  },
+  {
+    id: 'horzopen',
+    label: 'Widescreen Curtain',
+    shortLabel: 'Curtain',
+    icon: 'unfold_more_double',
+    description: 'Theatrical center split opening outward to reveal the scene',
+  },
+  {
+    id: 'wipeleft',
+    label: 'Cinema Wipe Left',
+    shortLabel: 'Wipe Left',
+    icon: 'arrow_back',
+    description: 'Directional editorial wipe sweeping right-to-left',
+  },
+  {
+    id: 'wiperight',
+    label: 'Cinema Wipe Right',
+    shortLabel: 'Wipe Right',
+    icon: 'arrow_forward',
+    description: 'Directional editorial wipe sweeping left-to-right',
+  },
+  {
+    id: 'wipeup',
+    label: 'Rising Curtain Wipe',
+    shortLabel: 'Wipe Up',
+    icon: 'arrow_upward',
+    description: 'Smooth vertical reveal sweeping upward from the lower frame',
+  },
+  {
+    id: 'radial',
+    label: 'Radial Lens Sweep',
+    shortLabel: 'Radial',
+    icon: 'motion_photos_on',
+    description: 'Sweeping radial reveal centered on the frame',
+  },
+  {
+    id: 'none',
+    label: 'Hard Cut',
+    shortLabel: 'Hard Cut',
+    icon: 'content_cut',
+    description: 'Instant straight editorial cut with zero overlap',
+  },
 ];
 
 export const VFX_FILTERS: { id: VfxType; name: string }[] = [

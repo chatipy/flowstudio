@@ -9,6 +9,7 @@ interface CharacterStudioProps {
   onAddCharacter: (char: Character) => void;
   onRemoveCharacter: (id: string) => void;
   onUpdateCharacter: (id: string, patch: Partial<Character>) => void;
+  onAnchorAllShots?: (id: string) => void;
   onClose: () => void;
 }
 
@@ -37,6 +38,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
   onAddCharacter,
   onRemoveCharacter,
   onUpdateCharacter,
+  onAnchorAllShots,
   onClose,
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(characters[0]?.id || null);
@@ -45,6 +47,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
   const [role, setRole] = useState<'primary' | 'secondary' | 'supporting'>('primary');
   const [traitMode, setTraitMode] = useState<'general' | 'stylized'>('general');
   const [selectedTraits, setSelectedTraits] = useState<string[]>(['35mm Film Portrait']);
+  const [customTraitInput, setCustomTraitInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
@@ -63,6 +66,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
         mediaId: media.mediaId,
         base64: media.base64,
         mimeType: media.mimeType,
+        appearanceNotes: description.trim() || undefined,
         type: 'image',
         traits: selectedTraits,
         role,
@@ -87,6 +91,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
         mediaId: img.mediaId,
         base64: img.base64,
         mimeType: img.mimeType,
+        appearanceNotes: description.trim() || undefined,
         type: 'image',
         traits: selectedTraits,
         role,
@@ -150,6 +155,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
             onGenerate={handleGeneratePortrait}
             onRemove={onRemoveCharacter}
             onAnalyze={handleAnalyze}
+            onAnchorAllShots={onAnchorAllShots}
             isAnalyzing={isAnalyzing}
             isGenerating={isGenerating}
             compact
@@ -240,9 +246,12 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
             {inspected && (
               <div className="p-5 rounded-2xl bg-[#10141e] border border-white/10 flex flex-col sm:flex-row gap-5 items-start">
                 <div className="w-32 h-32 rounded-xl overflow-hidden border border-white/15 shrink-0 bg-[#171c28]">
-                  {inspected.base64 ? (
+                  {inspected.imageUrl || inspected.base64 ? (
                     <img
-                      src={`data:${inspected.mimeType};base64,${inspected.base64}`}
+                      src={
+                        inspected.imageUrl ||
+                        `data:${inspected.mimeType};base64,${inspected.base64}`
+                      }
                       alt={inspected.name}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
@@ -253,23 +262,85 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = ({
                     </div>
                   )}
                 </div>
-                <div className="flex-1 flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-base font-bold text-white">{inspected.name}</h4>
-                    <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[10px] font-semibold uppercase">
-                      {inspected.role || 'Cast'}
-                    </span>
+                <div className="flex-1 flex flex-col gap-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-base font-bold text-white">{inspected.name}</h4>
+                      <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[10px] font-semibold uppercase">
+                        {inspected.role || 'Cast'}
+                      </span>
+                    </div>
+                    {onAnchorAllShots && (
+                      <PillButton
+                        variant="primary"
+                        icon="anchor"
+                        onClick={() => onAnchorAllShots(inspected.id)}
+                        className="!px-3 !py-1.5 !text-[11px]"
+                      >
+                        Anchor Across All Shots
+                      </PillButton>
+                    )}
                   </div>
                   <p className="text-xs text-zinc-400">
-                    Locked traits are automatically injected into Storyboard and Batch Production prompts whenever this character is selected.
+                    {inspected.appearanceNotes ||
+                      'Locked visual traits are automatically injected into Storyboard, Shot Regeneration, and Batch Production prompts whenever this character is anchored.'}
                   </p>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
                     {inspected.traits.map((t) => (
-                      <span key={t} className="px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[11px] text-zinc-200">
-                        {t}
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[11px] text-zinc-200"
+                      >
+                        <span>{t}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove trait ${t}`}
+                          onClick={() =>
+                            onUpdateCharacter(inspected.id, {
+                              traits: inspected.traits.filter((item) => item !== t),
+                            })
+                          }
+                          className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[12px]">close</span>
+                        </button>
                       </span>
                     ))}
                   </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const nextTrait = customTraitInput.trim();
+                      if (!nextTrait) return;
+                      if (!inspected.traits.includes(nextTrait)) {
+                        onUpdateCharacter(inspected.id, {
+                          traits: [...inspected.traits, nextTrait],
+                        });
+                      }
+                      setCustomTraitInput('');
+                    }}
+                    className="flex items-center gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      value={customTraitInput}
+                      onChange={(e) => setCustomTraitInput(e.target.value)}
+                      placeholder="Add locked trait (e.g., Scar on Left Brow, Brass Watch)..."
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#151926] border border-white/10 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-400/60"
+                    />
+                    <PillButton variant="secondary" icon="add" onClick={() => {
+                      const nextTrait = customTraitInput.trim();
+                      if (!nextTrait) return;
+                      if (!inspected.traits.includes(nextTrait)) {
+                        onUpdateCharacter(inspected.id, {
+                          traits: [...inspected.traits, nextTrait],
+                        });
+                      }
+                      setCustomTraitInput('');
+                    }} className="!px-2.5 !py-1.5 !text-[11px]">
+                      Add Trait
+                    </PillButton>
+                  </form>
                 </div>
               </div>
             )}

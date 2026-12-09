@@ -24,6 +24,12 @@ export type StudioMode =
 export type TransitionType =
   | 'none'
   | 'fade'
+  | 'dissolve'
+  | 'dip_black'
+  | 'light_leak'
+  | 'whip_pan'
+  | 'zoom_morph'
+  | 'luma_flash'
   | 'wipeleft'
   | 'wiperight'
   | 'wipeup'
@@ -35,8 +41,7 @@ export type TransitionType =
   | 'circleopen'
   | 'rectopen'
   | 'pixelize'
-  | 'radial'
-  | 'dissolve';
+  | 'radial';
 export type VfxType =
   | 'none'
   | 'noir'
@@ -83,6 +88,25 @@ export type MoodType =
 export type TimelapseType = 'none' | 'year' | 'day' | 'clock' | 'progress' | 'custom';
 export type CharacterConsistencyMode = 'none' | 'primary' | 'secondary' | 'both';
 export type VocalGender = 'Male' | 'Female' | 'Boy' | 'Girl' | 'Child' | 'Kid';
+export type KineticEntranceType =
+  | 'slide-up'
+  | 'zoom'
+  | 'bounce'
+  | 'tracking-expand'
+  | 'mask-reveal'
+  | 'blur-focus'
+  | 'flicker'
+  | 'fade'
+  | 'none';
+export type KineticExitType =
+  | 'slide-down'
+  | 'slide-up-out'
+  | 'zoom-out'
+  | 'blur-dissolve'
+  | 'mask-collapse'
+  | 'tracking-collapse'
+  | 'fade-out'
+  | 'none';
 
 export interface Character {
   id: string;
@@ -90,6 +114,8 @@ export interface Character {
   mediaId: string;
   base64: string;
   mimeType: string;
+  imageUrl?: string;
+  appearanceNotes?: string;
   type: 'image' | 'video';
   traits: string[];
   voiceId?: string;
@@ -191,6 +217,7 @@ export interface VideoProject {
   chainFromPreviousEndFrame?: boolean;
   decoupleEnvironment?: boolean;
   locationVariety?: 'dynamic' | 'high' | 'controlled';
+  export4KUpscale?: boolean;
   exportedMasterVideo?: {
     base64: string;
     mediaId?: string;
@@ -233,7 +260,9 @@ export interface Slide {
   onScreenTextStyle?: string;
   onScreenTextStart?: number;
   onScreenTextEnd?: number;
-  onScreenTextAnimation?: 'zoom' | 'slide-up' | 'bounce' | 'flicker' | 'fade' | 'none';
+  onScreenTextAnimation?: KineticEntranceType;
+  onScreenTextExitAnimation?: KineticExitType;
+  onScreenTextKineticDuration?: number;
   timelapseEnabled?: boolean;
   timelapseType?: TimelapseType;
   timelapseText?: string;

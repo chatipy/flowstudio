@@ -12,16 +12,21 @@ interface CharacterCastProps {
   onGenerate?: () => void;
   onRemove: (id: string) => void;
   onAnalyze?: (id: string) => void;
+  onAnchorAllShots?: (id: string) => void;
   isAnalyzing?: boolean;
   isGenerating?: boolean;
   compact?: boolean;
 }
 
 const CharacterThumb: React.FC<{ char: Character }> = ({ char }) => {
-  const [src, setSrc] = useState<string>('');
+  const [src, setSrc] = useState<string>(char.imageUrl || '');
 
   useEffect(() => {
     let mounted = true;
+    if (char.imageUrl) {
+      setSrc(char.imageUrl);
+      return;
+    }
     if (char.base64) {
       setSrc(`data:${char.mimeType};base64,${char.base64}`);
       return;
@@ -38,7 +43,7 @@ const CharacterThumb: React.FC<{ char: Character }> = ({ char }) => {
     return () => {
       mounted = false;
     };
-  }, [char.base64, char.mediaId, char.mimeType]);
+  }, [char.base64, char.imageUrl, char.mediaId, char.mimeType]);
 
   if (!src) {
     return (
@@ -62,6 +67,7 @@ export const CharacterCast: React.FC<CharacterCastProps> = ({
   onGenerate,
   onRemove,
   onAnalyze,
+  onAnchorAllShots,
   isAnalyzing = false,
   isGenerating = false,
   compact = false,
@@ -138,9 +144,22 @@ export const CharacterCast: React.FC<CharacterCastProps> = ({
                     )}
                   </div>
                   <p className="text-[10px] text-zinc-400 truncate mt-0.5">
-                    {char.traits.length > 0 ? char.traits.slice(0, 2).join(', ') : char.role || 'Cast Subject'}
+                    {char.traits.length > 0 ? char.traits.slice(0, 2).join(' · ') : char.role || 'Cast Subject'}
                   </p>
-                  <div className="flex items-center gap-1.5 mt-1">
+                  <div className="flex items-center gap-2 mt-1">
+                    {onAnchorAllShots && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAnchorAllShots(char.id);
+                        }}
+                        className="text-[10px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
+                        title="Anchor this character across all timeline shots"
+                      >
+                        Anchor All
+                      </button>
+                    )}
                     {onAnalyze && (
                       <button
                         type="button"

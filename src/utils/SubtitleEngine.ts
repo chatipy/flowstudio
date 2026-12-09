@@ -1,4 +1,5 @@
 import { OverlayPreset, Slide, SubtitleSettings } from '../types';
+import { KineticFrameState } from './KineticTypographyEngine';
 
 export interface SubtitleCue {
   index: number;
@@ -262,8 +263,10 @@ export function drawSubtitleOverlayOnCanvas(
   elapsedSec: number,
   settings: SubtitleSettings,
   highlightActiveWord = true,
+  kineticState?: KineticFrameState,
 ): void {
   if (!settings.enabled || !subtitleText.trim()) return;
+  if (kineticState && (!kineticState.visible || kineticState.opacity <= 0.01)) return;
 
   const cues = buildTimedSubtitleCues(subtitleText, durationSec, settings.viralPreset);
   const state = getActiveSubtitleState(cues, elapsedSec);
@@ -308,6 +311,40 @@ export function drawSubtitleOverlayOnCanvas(
 
   const lineWidths = lines.map((l) => ctx.measureText(l.text).width);
   const maxLineWidth = Math.max(...lineWidths);
+
+  if (kineticState) {
+    const anchorX =
+      settings.alignment === 'left'
+        ? sidePadding + maxLineWidth / 2
+        : settings.alignment === 'right'
+          ? width - sidePadding - maxLineWidth / 2
+          : width / 2;
+    const anchorY = blockBottomY - totalBlockHeight / 2;
+    ctx.globalAlpha = Math.max(0, Math.min(1, kineticState.opacity));
+    if (kineticState.blurPx > 0.2 && 'filter' in ctx) {
+      ctx.filter = `blur(${(kineticState.blurPx * baseScale).toFixed(1)}px)`;
+    }
+    if (kineticState.clipInsetLeftPct > 0.1 || kineticState.clipInsetRightPct > 0.1) {
+      const clipBoxW = maxLineWidth + boxPadX * 2 + 24;
+      const clipBoxX = anchorX - clipBoxW / 2;
+      const leftCut = clipBoxW * (kineticState.clipInsetLeftPct / 100);
+      const rightCut = clipBoxW * (kineticState.clipInsetRightPct / 100);
+      ctx.beginPath();
+      ctx.rect(
+        clipBoxX + leftCut,
+        firstLineCenterY - lineHeight - boxPadY - 12,
+        Math.max(0, clipBoxW - leftCut - rightCut),
+        totalBlockHeight + boxPadY * 2 + 24,
+      );
+      ctx.clip();
+    }
+    ctx.translate(
+      anchorX + kineticState.translateX * baseScale,
+      anchorY + kineticState.translateY * baseScale,
+    );
+    ctx.scale(kineticState.scale, kineticState.scale);
+    ctx.translate(-anchorX, -anchorY);
+  }
 
   // Draw unified container background for boxed presets
   if (preset === 'bold_impact' || preset === 'minimalist' || preset === 'none') {
@@ -405,7 +442,8 @@ export function drawSubtitleOverlayOnCanvas(
 }
 
 /**
- * Draws a clean top-center headline callout if slide.onScreenText is set and distinct from voiceover subtitles.
+ * Draws a top-center headline callout with full kinetic entrance & exit animation support
+ * if slide.onScreenText is set and distinct from voiceover subtitles.
  */
 export function drawOnScreenHeadlineOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -413,9 +451,12 @@ export function drawOnScreenHeadlineOnCanvas(
   height: number,
   headlineText: string,
   fontFamily = 'Plus Jakarta Sans',
+  kineticState?: KineticFrameState,
 ): void {
   const cleaned = headlineText.trim();
   if (!cleaned) return;
+  if (kineticState && (!kineticState.visible || kineticState.opacity <= 0.01)) return;
+
   const baseScale = Math.min(width, height) / 540;
   const fontSize = Math.round(Math.max(13, 18 * baseScale));
 
@@ -425,13 +466,37 @@ export function drawOnScreenHeadlineOnCanvas(
   ctx.textBaseline = 'middle';
 
   const display = cleaned.toUpperCase().slice(0, 48);
-  const textW = ctx.measureText(display).width;
-  const padX = Math.round(fontSize * 0.8);
+  const extraTrackPx = kineticState ? kineticState.letterSpacingEm * fontSize : 0;
+  const baseTextW = ctx.measureText(display).width;
+  const textW = Math.max(fontSize * 2, baseTextW + extraTrackPx * Math.max(0, display.length - 1));
+  const padX = Math.round(fontSize * 0.85);
   const padY = Math.round(fontSize * 0.45);
-  const boxW = Math.min(width * 0.86, textW + padX * 2);
+  const boxW = Math.min(width * 0.88, textW + padX * 2);
   const boxH = fontSize + padY * 2;
   const boxX = (width - boxW) / 2;
   const boxY = Math.round(height * 0.12);
+  const centerX = width / 2;
+  const centerY = boxY + boxH / 2;
+
+  if (kineticState) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, kineticState.opacity));
+    if (kineticState.blurPx > 0.2 && 'filter' in ctx) {
+      ctx.filter = `blur(${(kineticState.blurPx * baseScale).toFixed(1)}px)`;
+    }
+    if (kineticState.clipInsetLeftPct > 0.1 || kineticState.clipInsetRightPct > 0.1) {
+      const leftCut = boxW * (kineticState.clipInsetLeftPct / 100);
+      const rightCut = boxW * (kineticState.clipInsetRightPct / 100);
+      ctx.beginPath();
+      ctx.rect(boxX + leftCut - 2, boxY - 4, Math.max(0, boxW - leftCut - rightCut + 4), boxH + 8);
+      ctx.clip();
+    }
+    ctx.translate(
+      centerX + kineticState.translateX * baseScale,
+      centerY + kineticState.translateY * baseScale,
+    );
+    ctx.scale(kineticState.scale, kineticState.scale);
+    ctx.translate(-centerX, -centerY);
+  }
 
   ctx.fillStyle = 'rgba(9, 12, 20, 0.72)';
   drawRoundedRect(ctx, boxX, boxY, boxW, boxH, Math.round(boxH / 2));
@@ -441,6 +506,20 @@ export function drawOnScreenHeadlineOnCanvas(
   ctx.stroke();
 
   ctx.fillStyle = '#f4f4f5';
-  ctx.fillText(display, width / 2, boxY + boxH / 2, boxW - padX);
+  if (Math.abs(extraTrackPx) > 0.25 && display.length > 1) {
+    const chars = Array.from(display);
+    const charWidths = chars.map((ch) => ctx.measureText(ch).width);
+    const totalW = charWidths.reduce((a, b) => a + b, 0) + extraTrackPx * (chars.length - 1);
+    const maxDrawW = boxW - padX * 1.4;
+    const fitScale = totalW > maxDrawW ? maxDrawW / totalW : 1;
+    let cursorX = centerX - (totalW * fitScale) / 2;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], cursorX, centerY);
+      cursorX += (charWidths[i] + extraTrackPx) * fitScale;
+    }
+  } else {
+    ctx.fillText(display, centerX, centerY, boxW - padX);
+  }
   ctx.restore();
 }

@@ -12,6 +12,9 @@ import {
   GlobalEffects,
   TimelapseType,
   ScriptScene,
+  TransitionType,
+  KineticEntranceType,
+  KineticExitType,
 } from './types';
 import {
   STUDIO_BACKDROPS,
@@ -26,9 +29,29 @@ import {
   syncSlidesSubtitlesFromVoiceover,
 } from './utils/SubtitleEngine';
 import { withBasePath } from './utils/basePath';
+import {
+  CINEMATIC_TRANSITION_SEQUENCE,
+  DEFAULT_TRANSITION_DURATION,
+  DEFAULT_TRANSITION_TYPE,
+  getTransitionMeta,
+} from './utils/TransitionEngine';
+import {
+  assignContextualSfxToSlides,
+  getContextualSfxForTransition,
+} from './utils/TransitionSfxEngine';
+import {
+  assignKineticPresetsToSlides,
+  getFlowKineticPresetForIndex,
+} from './utils/KineticTypographyEngine';
+import {
+  buildCharacterContinuityPrefix,
+  DEFAULT_RECURRING_CHARACTERS,
+  MARA_VANCE_ID,
+  resolveAnchoredCharactersForSlide,
+} from './utils/CharacterContinuity';
 
 import { WelcomeScreen, StoryboardLaunchPreset } from './components/WelcomeScreen';
-import { CanvasPlayer } from './components/CanvasPlayer';
+import { CanvasPlayer, TransitionPreviewRequest } from './components/CanvasPlayer';
 import { AdvancedTimeline } from './components/AdvancedTimeline';
 import { SidebarEditor } from './SidebarEditor';
 import { StoryboardStudio } from './StoryboardStudio';
@@ -61,13 +84,15 @@ const DEFAULT_PROJECT: VideoProject = {
   isUploadedVideoProject: false,
   autoSyncDurations: true,
   globalVfx: 'none',
-  globalTransition: 'fade',
-  globalTransitionDuration: 0.4,
-  autoTransitionSfx: false,
+  globalTransition: DEFAULT_TRANSITION_TYPE,
+  globalTransitionDuration: DEFAULT_TRANSITION_DURATION,
+  autoTransitionSfx: true,
   mood: 'Cinematic',
   productionModel: MASTER_MODELS[0],
   showFilmGrain: false,
   showLetterbox: true,
+  characterConsistencyMode: 'primary',
+  primaryCharacterId: MARA_VANCE_ID,
   subtitleSettings: {
     enabled: true,
     fontFamily: 'Plus Jakarta Sans',
@@ -82,15 +107,22 @@ const DEFAULT_PROJECT: VideoProject = {
       id: 'init_shot_1',
       title: 'Opening Soundstage',
       imageSrc: STUDIO_BACKDROPS[0].url,
-      imagePrompt: 'Anamorphic establishing shot of a dark film soundstage with warm tungsten beams',
-      videoPrompt: 'Anamorphic establishing shot of a dark film soundstage with warm tungsten beams',
+      imagePrompt: 'Anamorphic establishing shot of Mara Vance walking across a dark film soundstage with warm tungsten beams',
+      videoPrompt: 'Anamorphic establishing shot of Mara Vance walking across a dark film soundstage with warm tungsten beams',
       duration: 6,
       voiceover: 'Every unforgettable story begins with a single intentional frame.',
       subtitle: 'Every unforgettable story begins with a single intentional frame.',
       onScreenText: 'EVERY FRAME COUNTS',
+      onScreenTextAnimation: 'slide-up',
+      onScreenTextExitAnimation: 'slide-down',
+      onScreenTextKineticDuration: 0.55,
+      onScreenTextStart: 0.1,
+      onScreenTextEnd: 5.9,
+      characterId: MARA_VANCE_ID,
+      characterConsistencyMode: 'primary',
       filter: 'none',
-      transition: 'fade',
-      transitionDuration: 0.4,
+      transition: 'dissolve',
+      transitionDuration: 0.85,
       sfx: 'none',
       sfxTriggerTime: 0,
     },
@@ -98,16 +130,23 @@ const DEFAULT_PROJECT: VideoProject = {
       id: 'init_shot_2',
       title: 'Midnight Horizon',
       imageSrc: STUDIO_BACKDROPS[3].url,
-      imagePrompt: 'Rain-slicked midnight avenue illuminated by amber and cyan cinema reflections',
-      videoPrompt: 'Rain-slicked midnight avenue illuminated by amber and cyan cinema reflections',
+      imagePrompt: 'Medium tracking shot of Mara Vance on a rain-slicked midnight avenue illuminated by amber and cyan cinema reflections',
+      videoPrompt: 'Medium tracking shot of Mara Vance on a rain-slicked midnight avenue illuminated by amber and cyan cinema reflections',
       duration: 6,
       voiceover: 'Build tension through pacing, contrast, and seamless visual continuity.',
       subtitle: 'Build tension through pacing, contrast, and seamless visual continuity.',
       onScreenText: 'MASTER THE RHYTHM',
+      onScreenTextAnimation: 'mask-reveal',
+      onScreenTextExitAnimation: 'mask-collapse',
+      onScreenTextKineticDuration: 0.6,
+      onScreenTextStart: 0.1,
+      onScreenTextEnd: 5.9,
+      characterId: MARA_VANCE_ID,
+      characterConsistencyMode: 'primary',
       filter: 'none',
-      transition: 'fade',
-      transitionDuration: 0.4,
-      sfx: 'none',
+      transition: 'light_leak',
+      transitionDuration: 0.85,
+      sfx: 'celluloid_film_burn',
       sfxTriggerTime: 0,
     },
   ],
@@ -125,7 +164,11 @@ export default function App() {
   const isArrayValid = <T,>(raw: unknown): raw is T[] => Array.isArray(raw);
 
   const [project, setProject] = useFlowState<VideoProject>('vidcine_active_project', DEFAULT_PROJECT, isProjectValid);
-  const [characters, setCharacters] = useFlowState<Character[]>('vidcine_characters', [], isArrayValid<Character>);
+  const [characters, setCharacters] = useFlowState<Character[]>(
+    'vidcine_characters',
+    DEFAULT_RECURRING_CHARACTERS,
+    isArrayValid<Character>,
+  );
   const [voices, setVoices] = useFlowState<AudioReference[]>('vidcine_voices', [], isArrayValid<AudioReference>);
   const [customMusic, setCustomMusic] = useFlowState<MusicTrack[]>('vidcine_music', [], isArrayValid<MusicTrack>);
   const [sfxList, setSfxList] = useFlowState<SfxItem[]>('vidcine_sfx', [], isArrayValid<SfxItem>);
@@ -133,6 +176,9 @@ export default function App() {
   const [showVault, setShowVault] = useState(false);
   const [showGoogleFlowModal, setShowGoogleFlowModal] = useState(false);
   const [showAgentHub, setShowAgentHub] = useState(false);
+  const [transitionPreviewRequest, setTransitionPreviewRequest] =
+    useState<TransitionPreviewRequest | null>(null);
+  const [kineticPreviewNonce, setKineticPreviewNonce] = useState(0);
   const [mcpBridgeConnected, setMcpBridgeConnected] = useState(false);
   const skipNextSyncRef = useRef(false);
   const projectRef = useRef(project);
@@ -270,6 +316,8 @@ export default function App() {
       const nextSlides: Slide[] = (Array.isArray(sb.beats) ? sb.beats : []).map((b: any, idx: number) => {
         const prevSlide = existingById.get(b.id);
         const vo = String(b.voiceover || '');
+        const kineticPreset = getFlowKineticPresetForIndex(idx);
+        const dur = snapDuration(Number(b.duration) || 6);
         return {
           id: b.id || crypto.randomUUID(),
           title: String(b.title || `Shot ${idx + 1}`),
@@ -278,18 +326,34 @@ export default function App() {
           imageSrc: prevSlide?.imageSrc || STUDIO_BACKDROPS[idx % STUDIO_BACKDROPS.length].url,
           imagePrompt: String(b.prompt || prevSlide?.imagePrompt || ''),
           videoPrompt: String(b.prompt || prevSlide?.videoPrompt || ''),
-          duration: snapDuration(Number(b.duration) || 6),
+          duration: dur,
           voiceover: vo,
           subtitle: generateSubtitleFromVoiceover(b.subtitle || vo),
           onScreenText: b.onScreenText,
+          onScreenTextAnimation: prevSlide?.onScreenTextAnimation || kineticPreset.entrance,
+          onScreenTextExitAnimation: prevSlide?.onScreenTextExitAnimation || kineticPreset.exit,
+          onScreenTextKineticDuration:
+            prevSlide?.onScreenTextKineticDuration || kineticPreset.duration,
+          onScreenTextStart: prevSlide?.onScreenTextStart ?? 0.1,
+          onScreenTextEnd: prevSlide?.onScreenTextEnd ?? Number(Math.max(1.2, dur - 0.1).toFixed(2)),
           cameraAngle: b.cameraAngle,
           lighting: b.lighting,
           visualStyle: b.visualStyle || sb.stylePreset || current.stylePreset,
           hideSubtitle: Boolean(b.hideSubtitle),
           filter: prevSlide?.filter || 'none',
-          transition: prevSlide?.transition || 'fade',
-          transitionDuration: prevSlide?.transitionDuration || 0.4,
-          sfx: prevSlide?.sfx || 'none',
+          transition:
+            prevSlide?.transition ||
+            CINEMATIC_TRANSITION_SEQUENCE[idx % CINEMATIC_TRANSITION_SEQUENCE.length],
+          transitionDuration: prevSlide?.transitionDuration || DEFAULT_TRANSITION_DURATION,
+          sfx:
+            prevSlide?.sfx && prevSlide.sfx !== 'none'
+              ? prevSlide.sfx
+              : idx === 0
+                ? 'none'
+                : getContextualSfxForTransition(
+                    prevSlide?.transition ||
+                      CINEMATIC_TRANSITION_SEQUENCE[idx % CINEMATIC_TRANSITION_SEQUENCE.length],
+                  ).id,
           sfxTriggerTime: prevSlide?.sfxTriggerTime || 0,
         };
       });
@@ -454,22 +518,36 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
               { title: 'Opening Hook', prompt, voiceover: prompt, onScreenText: 'WATCH THIS', duration: 6 },
               { title: 'Visual Reveal', prompt: `${prompt}, dramatic golden hour reveal`, voiceover: 'See the full picture unfold.', onScreenText: 'THE REVEAL', duration: 6 },
             ]
-      ).map((item: any, idx: number) => ({
-        id: crypto.randomUUID(),
-        title: String(item.title || `Shot ${idx + 1}`),
-        imageSrc: STUDIO_BACKDROPS[idx % STUDIO_BACKDROPS.length].url,
-        imagePrompt: String(item.prompt || prompt),
-        videoPrompt: String(item.prompt || prompt),
-        duration: snapDuration(Number(item.duration) || 6),
-        voiceover: String(item.voiceover || ''),
-        subtitle: generateSubtitleFromVoiceover(String(item.voiceover || '')),
-        onScreenText: String(item.onScreenText || ''),
-        filter: 'none',
-        transition: 'fade',
-        transitionDuration: 0.4,
-        sfx: 'none',
-        sfxTriggerTime: 0,
-      }));
+      ).map((item: any, idx: number) => {
+        const dur = snapDuration(Number(item.duration) || 6);
+        const kineticPreset = getFlowKineticPresetForIndex(idx);
+        return {
+          id: crypto.randomUUID(),
+          title: String(item.title || `Shot ${idx + 1}`),
+          imageSrc: STUDIO_BACKDROPS[idx % STUDIO_BACKDROPS.length].url,
+          imagePrompt: String(item.prompt || prompt),
+          videoPrompt: String(item.prompt || prompt),
+          duration: dur,
+          voiceover: String(item.voiceover || ''),
+          subtitle: generateSubtitleFromVoiceover(String(item.voiceover || '')),
+          onScreenText: String(item.onScreenText || ''),
+          onScreenTextAnimation: kineticPreset.entrance,
+          onScreenTextExitAnimation: kineticPreset.exit,
+          onScreenTextKineticDuration: kineticPreset.duration,
+          onScreenTextStart: 0.1,
+          onScreenTextEnd: Number(Math.max(1.2, dur - 0.1).toFixed(2)),
+          filter: 'none',
+          transition: CINEMATIC_TRANSITION_SEQUENCE[idx % CINEMATIC_TRANSITION_SEQUENCE.length],
+          transitionDuration: DEFAULT_TRANSITION_DURATION,
+          sfx:
+            idx === 0
+              ? 'none'
+              : getContextualSfxForTransition(
+                  CINEMATIC_TRANSITION_SEQUENCE[idx % CINEMATIC_TRANSITION_SEQUENCE.length],
+                ).id,
+          sfxTriggerTime: 0,
+        };
+      });
 
       setProject({
         ...DEFAULT_PROJECT,
@@ -492,16 +570,17 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
     if (!slide) return;
     setRegeneratingIdx(idx);
     try {
-      const leadChar = characters.find((c) => c.id === project.primaryCharacterId);
-      const charPrefix = leadChar && project.characterConsistencyMode !== 'none'
-        ? `Character: ${leadChar.name} (${leadChar.traits.join(', ')}). `
-        : '';
+      const anchoredChars = resolveAnchoredCharactersForSlide(slide, project, characters);
+      const charPrefix = buildCharacterContinuityPrefix(anchoredChars);
+      const refMediaIds = anchoredChars
+        .map((c) => c.mediaId)
+        .filter((id): id is string => Boolean(id));
       const prompt = `${charPrefix}${slide.videoPrompt || slide.imagePrompt || slide.title}. Mood: ${project.mood}. ${slide.onScreenText ? `Bake text: "${slide.onScreenText}"` : ''}`;
       const vid = await Flow.generate.video({
         prompt,
         aspectRatio: project.aspectRatio,
         durationSeconds: slide.duration,
-        referenceImageMediaIds: leadChar?.mediaId ? [leadChar.mediaId] : undefined,
+        referenceImageMediaIds: refMediaIds.length > 0 ? refMediaIds : undefined,
       });
 
       const dataUrl = `data:${vid.mimeType};base64,${vid.base64}`;
@@ -554,17 +633,17 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
     const updatedSlides = [...project.slides];
     const results: HistoryItem[] = [];
     let lastFrameMediaId: string | undefined;
-    const leadChar = characters.find((c) => c.id === project.primaryCharacterId);
 
     for (let i = 0; i < updatedSlides.length; i++) {
       if (batchAbortRef.current) break;
       const slide = updatedSlides[i];
       setBatchStep(`Synthesizing shot ${i + 1} of ${updatedSlides.length}: ${slide.title}...`);
 
-      const charPrefix =
-        leadChar && project.characterConsistencyMode !== 'none'
-          ? `Character: ${leadChar.name} (${leadChar.traits.join(', ')}). `
-          : '';
+      const anchoredChars = resolveAnchoredCharactersForSlide(slide, project, characters);
+      const charPrefix = buildCharacterContinuityPrefix(anchoredChars);
+      const refMediaIds = anchoredChars
+        .map((c) => c.mediaId)
+        .filter((id): id is string => Boolean(id));
       const prompt = `${charPrefix}${slide.videoPrompt || slide.imagePrompt || slide.title}. Mood: ${project.mood}. ${slide.onScreenText ? `Bake text: "${slide.onScreenText}"` : ''}`;
 
       try {
@@ -573,7 +652,7 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
           aspectRatio: project.aspectRatio,
           durationSeconds: slide.duration,
           firstFrameImageMediaId: project.chainFromPreviousEndFrame ? lastFrameMediaId : undefined,
-          referenceImageMediaIds: leadChar?.mediaId ? [leadChar.mediaId] : undefined,
+          referenceImageMediaIds: refMediaIds.length > 0 ? refMediaIds : undefined,
         });
 
         const autoSub = generateSubtitleFromVoiceover(slide.voiceover);
@@ -800,6 +879,8 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
 
   // Insert asset helper from studios
   const insertAssetAsSlide = (item: HistoryItem, prepend = false) => {
+    const dur = item.duration || 6;
+    const kineticPreset = getFlowKineticPresetForIndex(prepend ? 0 : project.slides.length);
     const newSlide: Slide = {
       id: crypto.randomUUID(),
       title: item.name,
@@ -807,14 +888,24 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
       imageSrc: item.base64 ? `data:${item.mimeType};base64,${item.base64}` : undefined,
       imagePrompt: item.prompt,
       videoPrompt: item.prompt,
-      duration: item.duration || 6,
+      duration: dur,
       voiceover: '',
       subtitle: item.onScreenText || '',
       onScreenText: item.onScreenText,
+      onScreenTextAnimation: kineticPreset.entrance,
+      onScreenTextExitAnimation: kineticPreset.exit,
+      onScreenTextKineticDuration: kineticPreset.duration,
+      onScreenTextStart: 0.1,
+      onScreenTextEnd: Number(Math.max(1.2, dur - 0.1).toFixed(2)),
       filter: 'none',
-      transition: 'fade',
-      transitionDuration: 0.4,
-      sfx: 'none',
+      transition: project.globalTransition || DEFAULT_TRANSITION_TYPE,
+      transitionDuration: project.globalTransitionDuration || DEFAULT_TRANSITION_DURATION,
+      sfx:
+        prepend || project.slides.length === 0
+          ? 'none'
+          : project.autoTransitionSfx
+            ? getContextualSfxForTransition(project.globalTransition || DEFAULT_TRANSITION_TYPE).id
+            : 'none',
       sfxTriggerTime: 0,
     };
     setProject((prev) => ({
@@ -827,15 +918,256 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
     notify(`Inserted "${item.name}" into timeline.`, 'success');
   };
 
+  // Auto-sync contextual transition SFX, kinetic typography, & default recurring character anchor on first load
+  const didInitSfxSyncRef = useRef(false);
+  useEffect(() => {
+    if (didInitSfxSyncRef.current) return;
+    didInitSfxSyncRef.current = true;
+    if (characters.length === 0) {
+      setCharacters(DEFAULT_RECURRING_CHARACTERS);
+    }
+    const hasCuts = project.slides.length > 1;
+    const allCutsSilent = project.slides.slice(1).every((s) => !s.sfx || s.sfx === 'none');
+    const missingKinetic = project.slides.some(
+      (s) => !s.onScreenTextAnimation || !s.onScreenTextExitAnimation,
+    );
+    const missingLeadAnchor = !project.primaryCharacterId && characters.length === 0;
+    if ((hasCuts && allCutsSilent) || missingKinetic || missingLeadAnchor) {
+      setProject((prev) => {
+        let nextSlides = prev.slides;
+        if (hasCuts && allCutsSilent) {
+          nextSlides = assignContextualSfxToSlides(nextSlides, prev);
+        }
+        if (missingKinetic) {
+          nextSlides = assignKineticPresetsToSlides(nextSlides, false);
+        }
+        if (missingLeadAnchor) {
+          nextSlides = nextSlides.map((s) => ({
+            ...s,
+            characterId: s.characterId || MARA_VANCE_ID,
+            characterConsistencyMode: s.characterConsistencyMode || 'primary',
+          }));
+        }
+        return {
+          ...prev,
+          autoTransitionSfx: hasCuts && allCutsSilent ? true : prev.autoTransitionSfx,
+          primaryCharacterId: missingLeadAnchor ? MARA_VANCE_ID : prev.primaryCharacterId,
+          characterConsistencyMode: missingLeadAnchor
+            ? 'primary'
+            : prev.characterConsistencyMode,
+          slides: nextSlides,
+        };
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAnchorCharacterAllShots = useCallback(
+    (characterId: string) => {
+      const target = characters.find((c) => c.id === characterId);
+      setProject((prev) => ({
+        ...prev,
+        primaryCharacterId: characterId,
+        characterConsistencyMode:
+          prev.characterConsistencyMode === 'both' ? 'both' : 'primary',
+        slides: prev.slides.map((s) => ({
+          ...s,
+          characterId,
+          characterConsistencyMode:
+            prev.characterConsistencyMode === 'both' ? 'both' : 'primary',
+        })),
+      }));
+      notify(
+        `Anchored "${target?.name || 'Recurring Lead'}" with ${target?.traits.length || 0} locked visual traits across all ${project.slides.length} shots.`,
+        'success',
+      );
+    },
+    [characters, project.slides.length, setProject, notify],
+  );
+
+  const handleUpdateSlideTransition = (
+    slideIdx: number,
+    transition: TransitionType,
+    duration: number,
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s, idx) => {
+        if (idx !== slideIdx) return s;
+        const nextSfx =
+          prev.autoTransitionSfx && idx > 0
+            ? getContextualSfxForTransition(transition).id
+            : s.sfx;
+        return {
+          ...s,
+          transition,
+          transitionDuration: duration,
+          sfx: nextSfx,
+          sfxTriggerTime: 0,
+        };
+      }),
+    }));
+  };
+
+  const handleUpdateSlideSfx = (slideIdx: number, sfxId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s, idx) =>
+        idx === slideIdx ? { ...s, sfx: sfxId, sfxTriggerTime: 0 } : s,
+      ),
+    }));
+  };
+
+  const handleSyncAllTransitionSfx = () => {
+    setProject((prev) => ({
+      ...prev,
+      autoTransitionSfx: true,
+      slides: assignContextualSfxToSlides(prev.slides, prev),
+    }));
+    notify('Assigned contextual sound effects to match every timeline transition.', 'success');
+  };
+
+  const handleApplyTransitionToAll = (transition: TransitionType, duration: number) => {
+    const meta = getTransitionMeta(transition);
+    const matchedSfx = getContextualSfxForTransition(transition);
+    setProject((prev) => ({
+      ...prev,
+      globalTransition: transition,
+      globalTransitionDuration: duration,
+      slides: prev.slides.map((s, idx) => ({
+        ...s,
+        transition,
+        transitionDuration: duration,
+        sfx: prev.autoTransitionSfx ? (idx === 0 ? 'none' : matchedSfx.id) : s.sfx,
+        sfxTriggerTime: 0,
+      })),
+    }));
+    notify(
+      `Applied "${meta.label}" (${duration.toFixed(2)}s)${
+        project.autoTransitionSfx && matchedSfx.id !== 'none'
+          ? ` + "${matchedSfx.label}" SFX`
+          : ''
+      } across all cuts.`,
+      'success',
+    );
+  };
+
+  const handleAutoFlowTransitions = () => {
+    setProject((prev) => {
+      const flowedSlides = prev.slides.map((s, idx) => {
+        const nextTransition =
+          CINEMATIC_TRANSITION_SEQUENCE[idx % CINEMATIC_TRANSITION_SEQUENCE.length];
+        return {
+          ...s,
+          transition: nextTransition,
+          transitionDuration: DEFAULT_TRANSITION_DURATION,
+          sfx: idx === 0 ? 'none' : getContextualSfxForTransition(nextTransition).id,
+          sfxTriggerTime: 0,
+        };
+      });
+      return {
+        ...prev,
+        globalTransition: 'dissolve',
+        globalTransitionDuration: DEFAULT_TRANSITION_DURATION,
+        autoTransitionSfx: true,
+        slides: flowedSlides,
+      };
+    });
+    notify('Applied smooth cinematic transitions & matched contextual SFX across all timeline slides.', 'success');
+  };
+
+  const handlePreviewTransition = (fromIdx: number, toIdx: number) => {
+    setIsPlaying(false);
+    setActiveSlideIndex(toIdx);
+    setTransitionPreviewRequest({
+      fromIndex: fromIdx,
+      toIndex: toIdx,
+      nonce: Date.now(),
+    });
+  };
+
+  const handlePreviewKinetic = useCallback(() => {
+    setIsPlaying(false);
+    setKineticPreviewNonce((n) => n + 1);
+  }, []);
+
+  const handleApplyKineticToAll = useCallback(
+    (entrance: KineticEntranceType, exit: KineticExitType, duration: number) => {
+      setProject((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) => {
+          const slideDur = Math.max(2, s.duration || 6);
+          return {
+            ...s,
+            onScreenTextAnimation: entrance,
+            onScreenTextExitAnimation: exit,
+            onScreenTextKineticDuration: duration,
+            onScreenTextStart: typeof s.onScreenTextStart === 'number' ? s.onScreenTextStart : 0.1,
+            onScreenTextEnd:
+              typeof s.onScreenTextEnd === 'number'
+                ? Math.min(slideDur, s.onScreenTextEnd)
+                : Number(Math.max(1.2, slideDur - 0.1).toFixed(2)),
+          };
+        }),
+      }));
+      setIsPlaying(false);
+      setKineticPreviewNonce((n) => n + 1);
+      notify('Applied entrance & exit kinetic typography preset across all timeline slides.', 'success');
+    },
+    [setProject, notify],
+  );
+
+  const handleAutoFlowKinetic = useCallback(() => {
+    setProject((prev) => ({
+      ...prev,
+      slides: assignKineticPresetsToSlides(prev.slides, true),
+    }));
+    setIsPlaying(false);
+    setKineticPreviewNonce((n) => n + 1);
+    notify('Assigned curated entrance & exit kinetic typography presets across all slides.', 'success');
+  }, [setProject, notify]);
+
   const loadNewProject = (newProj: VideoProject) => {
-    const syncedSlides = syncSlidesSubtitlesFromVoiceover(newProj.slides, false);
+    const syncedSlides = assignKineticPresetsToSlides(
+      syncSlidesSubtitlesFromVoiceover(newProj.slides, false).map((s, idx) => {
+        const transition =
+          s.transition && s.transition !== 'fade'
+            ? s.transition
+            : CINEMATIC_TRANSITION_SEQUENCE[idx % CINEMATIC_TRANSITION_SEQUENCE.length];
+        return {
+          ...s,
+          transition,
+          transitionDuration:
+            s.transitionDuration && s.transitionDuration !== 0.4
+              ? s.transitionDuration
+              : DEFAULT_TRANSITION_DURATION,
+          sfx:
+            s.sfx && s.sfx !== 'none'
+              ? s.sfx
+              : idx === 0
+                ? 'none'
+                : getContextualSfxForTransition(transition).id,
+          sfxTriggerTime: 0,
+        };
+      }),
+      false,
+    );
     setProject({
       ...newProj,
+      autoTransitionSfx: true,
+      globalTransition:
+        newProj.globalTransition && newProj.globalTransition !== 'fade'
+          ? newProj.globalTransition
+          : DEFAULT_TRANSITION_TYPE,
+      globalTransitionDuration:
+        newProj.globalTransitionDuration && newProj.globalTransitionDuration !== 0.4
+          ? newProj.globalTransitionDuration
+          : DEFAULT_TRANSITION_DURATION,
       slides: syncedSlides,
     });
     setActiveSlideIndex(0);
     setView('editor');
-    notify(`Loaded "${newProj.title}" (${syncedSlides.length} shots with voiceover subtitles synced).`, 'success');
+    notify(`Loaded "${newProj.title}" (${syncedSlides.length} shots with transitions, SFX & kinetic typography).`, 'success');
   };
 
   return (
@@ -936,6 +1268,7 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
               onGenerateCharacter={handleGenerateCharacter}
               onRemoveCharacter={(id) => setCharacters((prev) => prev.filter((c) => c.id !== id))}
               onAnalyzeCharacter={handleAnalyzeCharacter}
+              onAnchorCharacterAllShots={handleAnchorCharacterAllShots}
               isAnalyzingChar={isAnalyzingChar}
               isGeneratingChar={isGeneratingChar}
               voices={voices}
@@ -963,6 +1296,12 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
               onUpdateGlobalEffects={setGlobalEffects}
               onOpenTimelapseModal={() => setShowTimelapseModal(true)}
               onAutoGenerateSubtitles={handleAutoGenerateSubtitles}
+              onApplyTransitionToAll={handleApplyTransitionToAll}
+              onAutoFlowTransitions={handleAutoFlowTransitions}
+              onSyncAllTransitionSfx={handleSyncAllTransitionSfx}
+              onPreviewKinetic={handlePreviewKinetic}
+              onApplyKineticToAll={handleApplyKineticToAll}
+              onAutoFlowKinetic={handleAutoFlowKinetic}
             />
 
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -993,6 +1332,8 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
                 musicTracks={allMusicTracks}
                 selectedMusicId={selectedMusicId}
                 musicVolume={musicVolume}
+                transitionPreviewRequest={transitionPreviewRequest}
+                kineticPreviewNonce={kineticPreviewNonce}
               />
 
               <AdvancedTimeline
@@ -1012,6 +1353,9 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
                 onRegenerateSlide={handleRegenerateSlide}
                 onAddSlide={() => {
                   const nextIdx = project.slides.length;
+                  const nextTransition =
+                    CINEMATIC_TRANSITION_SEQUENCE[nextIdx % CINEMATIC_TRANSITION_SEQUENCE.length];
+                  const kineticPreset = getFlowKineticPresetForIndex(nextIdx);
                   setProject((prev) => ({
                     ...prev,
                     slides: [
@@ -1024,10 +1368,22 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
                         duration: 6,
                         voiceover: '',
                         subtitle: '',
+                        onScreenText: `SCENE ${String(nextIdx + 1).padStart(2, '0')}`,
+                        onScreenTextAnimation: kineticPreset.entrance,
+                        onScreenTextExitAnimation: kineticPreset.exit,
+                        onScreenTextKineticDuration: kineticPreset.duration,
+                        onScreenTextStart: 0.1,
+                        onScreenTextEnd: 5.9,
+                        characterId: prev.primaryCharacterId,
+                        characterConsistencyMode: prev.characterConsistencyMode,
                         filter: 'none',
-                        transition: 'fade',
-                        transitionDuration: 0.4,
-                        sfx: 'none',
+                        transition: nextTransition,
+                        transitionDuration:
+                          prev.globalTransitionDuration || DEFAULT_TRANSITION_DURATION,
+                        sfx:
+                          nextIdx === 0 || !prev.autoTransitionSfx
+                            ? 'none'
+                            : getContextualSfxForTransition(nextTransition).id,
                         sfxTriggerTime: 0,
                       },
                     ],
@@ -1042,6 +1398,11 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
                   }));
                   setActiveSlideIndex((cur) => Math.max(0, Math.min(cur, project.slides.length - 2)));
                 }}
+                onUpdateSlideTransition={handleUpdateSlideTransition}
+                onUpdateSlideSfx={handleUpdateSlideSfx}
+                onApplyTransitionToAll={handleApplyTransitionToAll}
+                onAutoFlowTransitions={handleAutoFlowTransitions}
+                onPreviewTransition={handlePreviewTransition}
                 regeneratingIdx={regeneratingIdx}
               />
             </div>
@@ -1088,6 +1449,7 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
           onUpdateCharacter={(id, patch) =>
             setCharacters((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
           }
+          onAnchorAllShots={handleAnchorCharacterAllShots}
           onClose={() => setStudioMode(null)}
         />
       )}
@@ -1179,6 +1541,7 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
         project={project}
+        onToggleUpscale4K={(export4KUpscale) => updateProject({ export4KUpscale })}
         onMasterSaved={(master) => {
           updateProject({
             exportedMasterVideo: {
