@@ -40,8 +40,8 @@
 # 3. Subpath SPA routing for https://vidcine.com/flowstudio
 [[redirects]]
   from = "/flowstudio"
-  to = "/flowstudio/"
-  status = 301
+  to = "/index.html"
+  status = 200
 
 [[redirects]]
   from = "/flowstudio/*"
