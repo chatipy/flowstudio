@@ -74,6 +74,53 @@
   }
 }
 
+@keyframes heroWordRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroBeatSlotIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroEditorialShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes heroStageProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 .animate-dropdown {
   animation: dropdownIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -82,12 +129,41 @@
   animation: slowCinemaZoom 12s ease-out forwards;
 }
 
+.animate-hero-word {
+  opacity: 0;
+  animation: heroWordRise 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-hero-beat {
+  animation: heroBeatSlotIn 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-hero-shimmer {
+  background-size: 220% 220%;
+  animation: heroEditorialShimmer 7s ease-in-out infinite;
+}
+
+.animate-hero-progress {
+  transform-origin: left center;
+  animation: heroStageProgress 3000ms linear forwards;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-dropdown,
   .animate-cinema-zoom,
+  .animate-hero-word,
+  .animate-hero-beat,
+  .animate-hero-shimmer,
+  .animate-hero-progress,
   .animate-pulse,
   .animate-spin {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
   }
 }
 

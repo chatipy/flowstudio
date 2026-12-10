@@ -503,6 +503,42 @@ const QUICK_PROMPTS = [
   },
 ];
 
+const HERO_HEADLINE_PREFIX = ['Direct', 'complete', 'films', 'from'];
+
+const HERO_HEADLINE_BEATS = [
+  'a single script beat.',
+  'a single visual premise.',
+  'a pasted story treatment.',
+  'a locked lead character.',
+];
+
+const HERO_STORY_CLAUSES: Array<{ id: string; step: string; label: string; text: string }> = [
+  {
+    id: 'script',
+    step: '01',
+    label: 'Script',
+    text: 'Write a premise or paste a script,',
+  },
+  {
+    id: 'blueprint',
+    step: '02',
+    label: 'Blueprint',
+    text: 'orchestrate scene-by-scene camera and lighting blueprints,',
+  },
+  {
+    id: 'footage',
+    step: '03',
+    label: 'Footage',
+    text: 'generate footage directly in Studio or Google Flow,',
+  },
+  {
+    id: 'master',
+    step: '04',
+    label: 'Master Cut',
+    text: 'and export a stitched master cut.',
+  },
+];
+
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onGenerate,
   onOpenStudio,
@@ -519,6 +555,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   const [selectedStyle, setSelectedStyle] = useState<string>(STYLE_PRESETS[1].label);
   const [activeReelIdx, setActiveReelIdx] = useState(0);
   const [reelPaused, setReelPaused] = useState(false);
+  const [heroBeatIdx, setHeroBeatIdx] = useState(0);
+  const [heroClauseIdx, setHeroClauseIdx] = useState(0);
+  const [heroCopyPaused, setHeroCopyPaused] = useState(false);
 
   const [presetCategory, setPresetCategory] = useState<VisualPresetCategory>('all');
   const [studioCategory, setStudioCategory] = useState<StudioCategory>('all');
@@ -539,6 +578,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     }, 6500);
     return () => window.clearInterval(timer);
   }, [reelPaused]);
+
+  // Synchronized kinetic headline & 4-stage production narrative sweep
+  useEffect(() => {
+    if (heroCopyPaused) return;
+    const timer = window.setInterval(() => {
+      setHeroClauseIdx((prev) => {
+        const next = (prev + 1) % HERO_STORY_CLAUSES.length;
+        setHeroBeatIdx(next % HERO_HEADLINE_BEATS.length);
+        return next;
+      });
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [heroCopyPaused]);
 
   const activeReel = HERO_REELS[activeReelIdx];
 
@@ -631,7 +683,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           {/* Left Column: Editorial Command Deck */}
           <div className="lg:col-span-6 flex flex-col justify-between gap-7 py-1">
-            <div className="flex flex-col gap-4">
+            <div
+              className="flex flex-col gap-4"
+              onMouseEnter={() => setHeroCopyPaused(true)}
+              onMouseLeave={() => setHeroCopyPaused(false)}
+            >
               <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
                 <span className="text-[#9c96ff] font-semibold">Production Suite</span>
                 <span aria-hidden="true">·</span>
@@ -643,15 +699,102 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               </div>
 
               <h1
-                className="text-4xl sm:text-5xl xl:text-[54px] font-extrabold tracking-tight text-white leading-[1.04] max-w-xl"
+                className="text-4xl sm:text-5xl xl:text-[54px] font-extrabold tracking-tight text-white leading-[1.06] max-w-xl"
                 style={{ textWrap: 'balance' }}
               >
-                Direct complete films from a single script beat.
+                <span className="inline-flex flex-wrap gap-x-[0.26em] gap-y-0.5">
+                  {HERO_HEADLINE_PREFIX.map((word, idx) => {
+                    const isAccent = word === 'complete' || word === 'films';
+                    return (
+                      <span
+                        key={word}
+                        className={`inline-block animate-hero-word ${
+                          isAccent
+                            ? 'bg-gradient-to-r from-white via-[#c4bfff] to-[#fbbf24] bg-clip-text text-transparent animate-hero-shimmer'
+                            : 'text-white'
+                        }`}
+                        style={{ animationDelay: `${idx * 65}ms` }}
+                      >
+                        {word}
+                      </span>
+                    );
+                  })}
+                </span>{' '}
+                <span className="inline-block overflow-hidden align-bottom">
+                  <span
+                    key={HERO_HEADLINE_BEATS[heroBeatIdx]}
+                    className="inline-block animate-hero-beat bg-gradient-to-r from-[#a5a0ff] via-white to-[#fcd34d] bg-clip-text text-transparent"
+                  >
+                    {HERO_HEADLINE_BEATS[heroBeatIdx]}
+                  </span>
+                </span>
               </h1>
 
-              <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed max-w-lg">
-                Write a premise or paste a script, orchestrate scene-by-scene camera and lighting blueprints, generate footage directly in Studio or Google Flow, and export a stitched master cut.
+              <p
+                className="text-sm sm:text-[15px] leading-relaxed max-w-lg animate-hero-word"
+                style={{ animationDelay: '260ms' }}
+              >
+                {HERO_STORY_CLAUSES.map((clause, idx) => {
+                  const isActive = idx === heroClauseIdx;
+                  return (
+                    <React.Fragment key={clause.id}>
+                      <span
+                        onMouseEnter={() => {
+                          setHeroClauseIdx(idx);
+                          setHeroBeatIdx(idx % HERO_HEADLINE_BEATS.length);
+                        }}
+                        onClick={() => {
+                          setHeroClauseIdx(idx);
+                          setHeroBeatIdx(idx % HERO_HEADLINE_BEATS.length);
+                        }}
+                        className={`relative inline transition-colors duration-500 cursor-pointer ${
+                          isActive ? 'text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {clause.text}
+                        {isActive && (
+                          <span
+                            key={`ul-${clause.id}-${heroClauseIdx}-${heroCopyPaused ? 'p' : 'a'}`}
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-gradient-to-r from-[#635bff] via-[#a5a0ff] to-amber-300 ${
+                              heroCopyPaused ? 'opacity-90' : 'animate-hero-progress'
+                            }`}
+                          />
+                        )}
+                      </span>
+                      {idx < HERO_STORY_CLAUSES.length - 1 ? ' ' : ''}
+                    </React.Fragment>
+                  );
+                })}
               </p>
+
+              {/* Synced 4-Stage Director Beat Rail */}
+              <div
+                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 font-mono text-[10px] tracking-wide"
+                aria-label="Production workflow stages"
+              >
+                {HERO_STORY_CLAUSES.map((clause, idx) => {
+                  const isActive = idx === heroClauseIdx;
+                  return (
+                    <button
+                      key={clause.id}
+                      type="button"
+                      onClick={() => {
+                        setHeroClauseIdx(idx);
+                        setHeroBeatIdx(idx % HERO_HEADLINE_BEATS.length);
+                      }}
+                      className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        isActive ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+                      }`}
+                    >
+                      <span className={isActive ? 'text-[#9c96ff] font-bold' : 'text-zinc-600'}>
+                        {clause.step}
+                      </span>
+                      <span>{clause.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Primary Creation Launchers */}
