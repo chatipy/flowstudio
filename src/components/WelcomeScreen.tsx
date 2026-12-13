@@ -621,8 +621,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             VidCine Flow Studio
           </button>
 
-          {/* Zone 2: 4 clean single-line navigation links */}
+          {/* Zone 2: Clean single-line navigation links */}
           <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-zinc-400">
+            <a
+              href="https://vidcine.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              VidCine
+            </a>
             <button
               type="button"
               onClick={() => onOpenStudio('storyboard', selectedStyle)}

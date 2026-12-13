@@ -1218,6 +1218,15 @@ Return ONLY a valid JSON array of 4 objects with keys: title, prompt (visual dir
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto dark-scrollbar">
+              <a
+                href="https://vidcine.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px]">language</span>
+                <span>VidCine</span>
+              </a>
               <PillButton variant="ghost" icon="bolt" onClick={() => setStudioMode('hooks')} className="!px-2.5 !py-1.5">
                 Hooks
               </PillButton>
