@@ -4,7 +4,7 @@
   functions = "netlify/functions"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
   VITE_BASE_PATH = "/flowstudio/"
   APP_URL = "https://vidcine.com/flowstudio"
 
@@ -37,11 +37,18 @@
   status = 200
   force = true
 
-# 3. Single-page app & custom subpath fallback (no 404 errors)
+# 3. Single-page app & custom subpath entry points (no 404 or trailing-slash redirect loops)
 [[redirects]]
   from = "/flowstudio"
   to = "/index.html"
   status = 200
+  force = true
+
+[[redirects]]
+  from = "/flowstudio/"
+  to = "/index.html"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/flowstudio/*"
@@ -58,3 +65,10 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/flowstudio/api/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "https://vidcine.com"
+    Access-Control-Allow-Methods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    Access-Control-Allow-Headers = "Content-Type, Authorization"

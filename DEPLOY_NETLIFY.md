@@ -1,73 +1,82 @@
-# Deploying VidCine Flow Studio on GitHub + Netlify (`vidcine.com/flowstudio`)
+# Publishing VidCine Flow Studio at `https://vidcine.com/flowstudio`
 
-This project is pre-configured for zero-API-key deployment from **GitHub** to **Netlify** at **`https://vidcine.com/flowstudio`**, including both the React/Vite studio frontend and the Express/MCP backend running on Netlify Functions.
+This repository is pre-configured for **`https://vidcine.com/flowstudio`** and currently deploys on Netlify at **`https://vidcineflowstudio.netlify.app`**.
 
-## 1. Push the Project to GitHub
+All frontend assets, Vite bundles, and Express/MCP Netlify Functions build with `VITE_BASE_PATH=/flowstudio/` via `netlify.toml`.
 
-From your local clone (or after downloading/exporting the workspace):
+---
 
-```bash
-git init
-git add .
-git commit -m "Initial open-source release of VidCine Flow Studio"
-git branch -M main
-git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/vidcine-flow-studio.git
-git push -u origin main
-```
+## Step 1 — Push Latest Changes to GitHub
 
-GitHub Actions (`.github/workflows/ci.yml`) will automatically verify TypeScript (`npm run lint`) and the `/flowstudio/` production build (`npm run build:netlify`) on every push.
+Push your latest commits to `main`. Netlify will automatically redeploy `vidcineflowstudio.netlify.app` with Node 22 and the `/flowstudio/` subpath rules:
 
-## 2. Deploy on Netlify from GitHub
+- Verify live subpath directly on Netlify first:
+  `https://vidcineflowstudio.netlify.app/flowstudio`
 
-1. Sign in to [Netlify](https://app.netlify.com/) and click **Add new site → Import an existing project**.
-2. Choose **GitHub** and select your `vidcine-flow-studio` repository.
-3. Netlify automatically reads `netlify.toml` with these exact settings:
-   - **Build command:** `npm run build:netlify`
-   - **Publish directory:** `dist`
-   - **Functions directory:** `netlify/functions`
-   - **Environment variables (already in `netlify.toml`, zero API keys needed):**
-     - `VITE_BASE_PATH=/flowstudio/`
-     - `APP_URL=https://vidcine.com/flowstudio`
-4. Click **Deploy site**. Once live, verify your deployment at `https://<your-netlify-site>.netlify.app/flowstudio/`.
+---
 
-## 3. Connect `https://vidcine.com/flowstudio`
+## Step 2 — Connect `https://vidcine.com/flowstudio` to `vidcineflowstudio.netlify.app`
 
-Choose the option that matches how `vidcine.com` is currently hosted:
+Choose the option matching how **`vidcine.com`** is currently hosted:
 
-### Option A — `vidcine.com` Already Hosts a Separate Main Website on Netlify (Recommended for Subpath)
+### Option A — `vidcine.com` Hosts a Separate Main Site on Netlify (Recommended)
 
-Keep your main site at `vidcine.com` and proxy `/flowstudio` directly to this Netlify site by adding these two rules to your **main `vidcine.com` site's `netlify.toml`** (before any catch-all `/*` rule):
+In your **main `vidcine.com` repository's `netlify.toml`**, add these two proxy rules **above** any `/*` catch-all rule:
 
 ```toml
 [[redirects]]
   from = "/flowstudio"
-  to = "https://<YOUR-FLOWSTUDIO-SITE>.netlify.app/flowstudio/"
+  to = "https://vidcineflowstudio.netlify.app/flowstudio"
   status = 200
   force = true
 
 [[redirects]]
   from = "/flowstudio/*"
-  to = "https://<YOUR-FLOWSTUDIO-SITE>.netlify.app/flowstudio/:splat"
+  to = "https://vidcineflowstudio.netlify.app/flowstudio/:splat"
   status = 200
   force = true
 ```
 
-*(If `vidcine.com` is hosted on Cloudflare, Nginx, or Vercel instead of Netlify, add an equivalent reverse-proxy rule forwarding `/flowstudio` and `/flowstudio/*` to `https://<YOUR-FLOWSTUDIO-SITE>.netlify.app/flowstudio/$1`.)*
-
-### Option B — Point `vidcine.com` Directly to This Netlify Site
-
-1. In Netlify, open **Domain management → Add a domain** and add `vidcine.com`.
-2. Update your DNS records as instructed by Netlify and enable automatic HTTPS.
-3. Visiting `https://vidcine.com/flowstudio` loads the studio directly (and `https://vidcine.com/` automatically redirects to `/flowstudio/`).
-
-## 4. Connecting MCP Agents to Your Live Netlify URL
-
-Once live at `https://vidcine.com/flowstudio`, your Streamable HTTP MCP endpoint is:
+*(If your main `vidcine.com` repo uses a `public/_redirects` file instead of `netlify.toml`, add these two lines at the very top of `_redirects`:)*
 
 ```text
-https://vidcine.com/flowstudio/api/mcp
+/flowstudio    https://vidcineflowstudio.netlify.app/flowstudio         200!
+/flowstudio/*  https://vidcineflowstudio.netlify.app/flowstudio/:splat  200!
 ```
 
-Open **Agent Connectors → MCP Setup** inside the live studio to download pre-configured JSON files for Claude Code, Antigravity, OpenAI Codex, and Grok pointing directly at `https://vidcine.com/flowstudio/api/mcp`.
+Redeploy your main `vidcine.com` site — `https://vidcine.com/flowstudio` will now serve this app seamlessly under your domain with zero 404s.
 
-> **Note on Serverless State:** Netlify Functions run statelessly per invocation, so in-memory connector tokens and live SSE streams are best suited for local self-hosting (`npm run dev` / `npm start`) or persistent Node hosting, while all offline storyboard planning, canvas video rendering, voiceover subtitles, `.SRT` export, and MCP manifest/endpoint testing run seamlessly on Netlify.
+### Option B — `vidcine.com` Is Hosted on Vercel
+
+Add these rewrites to `vercel.json` in your main `vidcine.com` repo:
+
+```json
+{
+  "rewrites": [
+    {
+      "source": "/flowstudio",
+      "destination": "https://vidcineflowstudio.netlify.app/flowstudio"
+    },
+    {
+      "source": "/flowstudio/:path*",
+      "destination": "https://vidcineflowstudio.netlify.app/flowstudio/:path*"
+    }
+  ]
+}
+```
+
+### Option C — `vidcine.com` Has No Separate Website (Attach Domain Directly)
+
+1. Open **Netlify → `vidcineflowstudio` site → Domain management → Add a domain**.
+2. Add `vidcine.com` and follow Netlify's DNS & automatic HTTPS setup.
+3. Both `https://vidcine.com/flowstudio` and `https://vidcine.com/` will serve the studio directly.
+
+---
+
+## Step 3 — Verify Live Deployment
+
+Once connected, verify these three URLs:
+
+1. App UI: `https://vidcine.com/flowstudio`
+2. API Health: `https://vidcine.com/flowstudio/api/health`
+3. MCP Endpoint: `https://vidcine.com/flowstudio/api/mcp`
