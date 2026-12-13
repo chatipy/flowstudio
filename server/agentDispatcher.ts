@@ -209,7 +209,7 @@ function buildMcpHandoffPrompt(params: {
   voiceTone: string;
   baseUrl: string;
 }): string {
-  return `Use the connected VidCine Flow Studio MCP server (${params.baseUrl}/api/mcp) — zero API keys required — to create and render this video:
+  return `Use the connected Flow Studio MCP server (${params.baseUrl}/api/mcp) — zero API keys required — to create and render this video:
 1. Call vidcine_create_storyboard with:
    - title: "${params.concept.slice(0, 48)}"
    - concept: "${params.concept}"

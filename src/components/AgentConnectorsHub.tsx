@@ -699,7 +699,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
             num: '03.',
             title: 'Approve the MCP server in Claude Code',
             detail:
-              'Run `claude` in your terminal and confirm `vidcine-flow-studio` appears when you run `/mcp`. Keep VidCine Flow Studio open in your browser for live video rendering.',
+              'Run `claude` in your terminal and confirm `vidcine-flow-studio` appears when you run `/mcp`. Keep Flow Studio open in your browser for live video rendering.',
           },
           {
             num: '04.',
@@ -909,7 +909,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
           num: '04.',
           title: 'Start directing via MCP',
           detail:
-            'Keep VidCine Flow Studio open in your browser so incoming `vidcine_render_storyboard` jobs render immediately on the video canvas.',
+            'Keep Flow Studio open in your browser so incoming `vidcine_render_storyboard` jobs render immediately on the video canvas.',
         },
       ],
     };
@@ -927,7 +927,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
       {/* Top Bar */}
       <header className="h-14 shrink-0 border-b border-zinc-800 bg-[#0d0d11] px-5 flex items-center justify-between gap-6">
         <div className="flex items-center gap-3 min-w-0 text-sm">
-          <span className="font-semibold text-white whitespace-nowrap shrink-0">VidCine Flow Studio</span>
+          <span className="font-semibold text-white whitespace-nowrap shrink-0">Flow Studio</span>
           <span aria-hidden="true" className="text-zinc-600">/</span>
           <span className="text-zinc-300 font-medium truncate">Agent Connectors & Open-Source Hub</span>
           <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
@@ -1033,7 +1033,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
                     Zero-Key Agent Connectors & Open-Source Hub
                   </h1>
                   <p className="text-sm text-zinc-400 max-w-2xl leading-relaxed">
-                    VidCine Flow Studio requires zero cloud API keys. Generate storyboards completely offline with the
+                    Flow Studio requires zero cloud API keys. Generate storyboards completely offline with the
                     built-in engine, connect an optional local Ollama model, or let Claude Code, Antigravity, OpenAI
                     Codex, and Grok drive your studio directly over Streamable HTTP MCP.
                   </p>
@@ -1223,7 +1223,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
                   <h1 className="text-2xl font-bold tracking-tight text-white">MCP Setup</h1>
                   <p className="text-sm text-zinc-400 max-w-2xl leading-relaxed">
                     Follow the step-by-step instructions and download a pre-configured JSON file template to connect
-                    your local Claude Code, Antigravity, OpenAI Codex, or Grok agent directly to VidCine Flow Studio—with
+                    your local Claude Code, Antigravity, OpenAI Codex, or Grok agent directly to Flow Studio—with
                     zero cloud API keys.
                   </p>
                 </div>
@@ -1660,7 +1660,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
                     Open Source (MIT) & Local Runtime
                   </h1>
                   <p className="text-sm text-zinc-400 max-w-2xl leading-relaxed">
-                    Run VidCine Flow Studio completely free of cloud API keys. Choose between the built-in Offline Local
+                    Run Flow Studio completely free of cloud API keys. Choose between the built-in Offline Local
                     Director and an optional local Ollama open-source LLM server, or generate one-click MCP handoff
                     prompts for external agents.
                   </p>

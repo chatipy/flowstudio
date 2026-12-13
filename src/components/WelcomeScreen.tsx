@@ -618,7 +618,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
             className="text-base font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-zinc-200 transition-colors"
           >
-            VidCine Flow Studio
+            Flow Studio
           </button>
 
           {/* Zone 2: Clean single-line navigation links */}
@@ -845,7 +845,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[11px] font-medium text-emerald-300/80">Create Video with</span>
                   <span className="text-sm font-extrabold tracking-tight text-white">
-                    VidCine Flow Studio
+                    Flow Studio
                   </span>
                 </div>
               </a>
@@ -1463,7 +1463,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         {/* Quiet Studio Footer */}
         <footer className="pt-6 pb-8 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-zinc-300">VidCine Flow Studio</span>
+            <span className="font-semibold text-zinc-300">Flow Studio</span>
             <span aria-hidden="true">·</span>
             <span>MIT Open Source</span>
             <span aria-hidden="true">·</span>

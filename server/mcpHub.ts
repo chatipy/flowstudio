@@ -378,7 +378,7 @@ export interface McpToolSpec {
 export const MCP_TOOLS: McpToolSpec[] = [
   {
     name: 'vidcine_list_storyboards',
-    description: 'List all storyboards available in the VidCine Flow Studio workspace.',
+    description: 'List all storyboards available in the Flow Studio workspace.',
     requiredScope: 'storyboard:read',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
@@ -867,8 +867,8 @@ async function executeMcpTool(
         updatedAt: Date.now(),
         summary:
           sseClients.size > 0
-            ? `Dispatched ${targetBeatIds.length} beat(s) to connected VidCine Flow Studio renderer.`
-            : `Queued ${targetBeatIds.length} beat(s). Open VidCine Flow Studio in browser to execute live canvas video rendering.`,
+            ? `Dispatched ${targetBeatIds.length} beat(s) to connected Flow Studio renderer.`
+            : `Queued ${targetBeatIds.length} beat(s). Open Flow Studio in browser to execute live canvas video rendering.`,
       };
       if (renderJobStore.size >= 100) {
         const oldestJobKey = renderJobStore.keys().next().value;
@@ -930,7 +930,7 @@ export function createMcpHubRouter(): Router {
 
     res.json({
       name: 'vidcine-flow-studio',
-      displayName: 'VidCine Flow Studio MCP Server',
+      displayName: 'Flow Studio MCP Server',
       version: '1.0.0',
       protocolVersion: '2025-03-26',
       transport: 'streamable-http',
@@ -1116,7 +1116,7 @@ export function createMcpHubRouter(): Router {
           {
             uri: 'vidcine://storyboards/active',
             name: 'Active VidCine Storyboard',
-            description: 'The currently open storyboard project and beats in VidCine Flow Studio.',
+            description: 'The currently open storyboard project and beats in Flow Studio.',
             mimeType: 'application/json',
           },
           ...Array.from(storyboardStore.values()).map((sb) => ({

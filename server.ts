@@ -36,7 +36,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VidCine Flow Studio (MIT Open Source, Zero API Keys) running on http://0.0.0.0:${PORT}`);
+    console.log(`Flow Studio (MIT Open Source, Zero API Keys) running on http://0.0.0.0:${PORT}`);
   });
 }
 

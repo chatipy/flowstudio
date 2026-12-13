@@ -1,8 +1,8 @@
-# VidCine Flow Studio
+# Flow Studio
 
 An **open-source (MIT), zero-API-key** video storyboard, subtitle, and MCP-connected production studio.
 
-VidCine Flow Studio works **100% offline out of the box** using a built-in local storyboard and canvas rendering engine, supports **optional local open-source LLMs via Ollama** (no API keys), and exposes a standards-compliant **Streamable HTTP MCP server** so external coding and creative agents (**Claude Code**, **Antigravity**, **OpenAI Codex**, **Grok**, and any MCP client) can generate storyboards, refine beats, sync voiceover subtitles, and trigger live video rendering directly inside the studio.
+Flow Studio works **100% offline out of the box** using a built-in local storyboard and canvas rendering engine, supports **optional local open-source LLMs via Ollama** (no API keys), and exposes a standards-compliant **Streamable HTTP MCP server** so external coding and creative agents (**Claude Code**, **Antigravity**, **OpenAI Codex**, **Grok**, and any MCP client) can generate storyboards, refine beats, sync voiceover subtitles, and trigger live video rendering directly inside the studio.
 
 ## Key Capabilities
 
@@ -30,14 +30,14 @@ Open `http://localhost:3000` in your browser—no API keys or `.env` secrets req
    ollama pull llama3.2
    ollama serve
    ```
-2. Open **Agent Connectors → Open Source & Local Runtime** in VidCine Flow Studio (or set `OLLAMA_BASE_URL=http://127.0.0.1:11434` and `OLLAMA_MODEL=llama3.2` in `.env`).
+2. Open **Agent Connectors → Open Source & Local Runtime** in Flow Studio (or set `OLLAMA_BASE_URL=http://127.0.0.1:11434` and `OLLAMA_MODEL=llama3.2` in `.env`).
 3. Switch the director engine to **Local Ollama Model**. If Ollama is stopped, VidCine falls back seamlessly to the Offline Local Engine.
 
 ## Connecting External Agents (MCP)
 
 VidCine does not ask for your Anthropic, OpenAI, Google, or xAI API keys. Instead, connect your existing agent directly to VidCine's local MCP server:
 
-1. Open **Agent Connectors** inside VidCine Flow Studio.
+1. Open **Agent Connectors** inside Flow Studio.
 2. Mint a local scoped bearer token under **Access Tokens** (`storyboard:read`, `storyboard:write`, `video:render`).
 3. Use one of the ready-to-use templates in `mcp-configs/` (or copy directly from **MCP Setup & Configs** in the app):
    - **Claude Code**: `mcp-configs/claude-code.mcp.json` or:

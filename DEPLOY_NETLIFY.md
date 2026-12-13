@@ -1,4 +1,4 @@
-# Publishing VidCine Flow Studio at `https://vidcine.com/flowstudio`
+# Publishing Flow Studio at `https://vidcine.com/flowstudio`
 
 This repository is pre-configured for **`https://vidcine.com/flowstudio`** and currently deploys on Netlify at **`https://vidcineflowstudio.netlify.app`**.
 

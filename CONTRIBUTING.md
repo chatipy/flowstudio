@@ -1,6 +1,6 @@
-# Contributing to VidCine Flow Studio
+# Contributing to Flow Studio
 
-Thank you for contributing to **VidCine Flow Studio**! This project is open source under the **MIT License** and follows a strict **zero cloud API keys** philosophy.
+Thank you for contributing to **Flow Studio**! This project is open source under the **MIT License** and follows a strict **zero cloud API keys** philosophy.
 
 ## Development Principles
 

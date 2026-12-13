@@ -9,7 +9,7 @@ interface OnboardingOverlayProps {
 const STEPS = [
   {
     icon: 'movie_filter',
-    title: 'Welcome to VidCine Flow Studio',
+    title: 'Welcome to Flow Studio',
     subtitle: 'End-to-End AI Video Direction & Storyboarding',
     body: 'Plan narrative arcs, lock character identity across scenes, orchestrate voiceovers, and assemble exportable master edits from a single darkroom workspace.',
   },
