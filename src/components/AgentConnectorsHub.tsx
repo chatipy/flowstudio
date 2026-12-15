@@ -107,10 +107,11 @@ interface AgentConnectorsHubProps {
   liveConnected: boolean;
 }
 
-type HubSection = 'overview' | 'setup' | 'tokens' | 'opensource' | 'playground';
+type HubSection = 'overview' | 'antigravity-plugin' | 'setup' | 'tokens' | 'opensource' | 'playground';
 
 const SECTIONS: Array<{ id: HubSection; label: string; icon: string }> = [
   { id: 'overview', label: 'Overview & Agents', icon: 'hub' },
+  { id: 'antigravity-plugin', label: 'Antigravity Plugin', icon: 'auto_awesome' },
   { id: 'setup', label: 'MCP Setup', icon: 'extension' },
   { id: 'tokens', label: 'Local Access Tokens', icon: 'key' },
   { id: 'opensource', label: 'Open Source & Runtime', icon: 'code' },
@@ -124,6 +125,139 @@ const AGENT_OPTIONS: Array<{ id: AgentType; label: string }> = [
   { id: 'grok', label: 'Grok' },
   { id: 'custom', label: 'Custom MCP Client' },
 ];
+
+const LIVE_PRODUCTION_APP_URL = 'https://vidcine.com/flowstudio';
+const LIVE_PRODUCTION_MCP_ENDPOINT = 'https://vidcine.com/flowstudio/api/mcp';
+
+const ZERO_CODE_GUIDES: Record<
+  AgentType,
+  {
+    clientTitle: string;
+    menuPath: string;
+    steps: Array<{ num: string; title: string; detail: string }>;
+  }
+> = {
+  'claude-code': {
+    clientTitle: 'Claude (Web, Desktop & Code)',
+    menuPath: 'Settings → Connectors → Add custom connector',
+    steps: [
+      {
+        num: '01.',
+        title: 'Click "1-Click Setup & Verify"',
+        detail:
+          'Generates your personal Flow Studio access token automatically and verifies the live MCP endpoint—no coding or terminal required.',
+      },
+      {
+        num: '02.',
+        title: 'Paste the Live URL in Connectors',
+        detail:
+          'Open Claude → Settings → Connectors → Add custom connector. Enter "Flow Studio" as the name and paste the Live MCP Server URL above.',
+      },
+      {
+        num: '03.',
+        title: 'Paste your Access Token & start directing',
+        detail:
+          'Paste the copied Bearer token into the connector auth field (or paste the All-in-One Setup Message straight into a chat) and save.',
+      },
+    ],
+  },
+  antigravity: {
+    clientTitle: 'Antigravity',
+    menuPath: 'Settings → MCP Servers → Add Remote HTTP Server',
+    steps: [
+      {
+        num: '01.',
+        title: 'Generate & verify your live token',
+        detail:
+          'Click "1-Click Setup & Verify" above to mint a scoped token and confirm all storyboard & render tools are online.',
+      },
+      {
+        num: '02.',
+        title: 'Add the Live MCP Server URL',
+        detail:
+          'Open Antigravity Settings → MCP Servers → Add Remote Server, name it "Flow Studio", and paste the Live MCP Server URL.',
+      },
+      {
+        num: '03.',
+        title: 'Paste the Bearer Header & save',
+        detail:
+          'Click "Copy Bearer Header", paste it into the Authorization header box, and click Connect—or download the ready-to-import config file.',
+      },
+    ],
+  },
+  codex: {
+    clientTitle: 'OpenAI Codex & ChatGPT',
+    menuPath: 'Settings → Connectors / Apps → Add MCP Server',
+    steps: [
+      {
+        num: '01.',
+        title: 'Generate & verify your live token',
+        detail:
+          'Click "1-Click Setup & Verify" above to mint a scoped Flow Studio token and confirm live tool discovery.',
+      },
+      {
+        num: '02.',
+        title: 'Enter Flow Studio in Connectors',
+        detail:
+          'Open Settings → Connectors → Add MCP Server, enter "Flow Studio" as the display name, and paste the Live MCP Server URL.',
+      },
+      {
+        num: '03.',
+        title: 'Choose Bearer Auth & paste token',
+        detail:
+          'Select Bearer Token authentication, paste your copied token, and click Connect. Your storyboard and render tools appear immediately.',
+      },
+    ],
+  },
+  grok: {
+    clientTitle: 'Grok',
+    menuPath: 'Connectors / Tool Integrations → Add HTTP MCP Server',
+    steps: [
+      {
+        num: '01.',
+        title: 'Generate & verify your live token',
+        detail:
+          'Click "1-Click Setup & Verify" above to create your scoped key and test the live Flow Studio bridge automatically.',
+      },
+      {
+        num: '02.',
+        title: 'Paste the Live MCP URL',
+        detail:
+          'Open Grok Connectors / Custom Tool Integrations, choose Remote MCP (HTTP), and paste the Live MCP Server URL.',
+      },
+      {
+        num: '03.',
+        title: 'Add Authorization & launch',
+        detail:
+          'Paste your copied Bearer Header into Authorization—or click "Copy All-in-One Setup Message" and paste it directly into a Grok chat.',
+      },
+    ],
+  },
+  custom: {
+    clientTitle: 'Cursor, Windsurf, Cline & Any MCP App',
+    menuPath: 'MCP / Integrations Settings → Add Remote HTTP Server',
+    steps: [
+      {
+        num: '01.',
+        title: 'Generate & verify your live token',
+        detail:
+          'Click "1-Click Setup & Verify" above to mint your token and verify live tool availability with zero manual configuration.',
+      },
+      {
+        num: '02.',
+        title: 'Paste the 3 connection fields',
+        detail:
+          'In your AI app’s MCP / Integrations menu, select Remote HTTP / Streamable HTTP and paste the Name, Live URL, and Bearer Token.',
+      },
+      {
+        num: '03.',
+        title: 'Or import the ready config file',
+        detail:
+          'Prefer file import? Click "Download Ready Config" below—your live URL and token are already pre-filled with zero editing needed.',
+      },
+    ],
+  },
+};
 
 const SCOPE_OPTIONS: Array<{ id: ConnectorScope; label: string; desc: string }> = [
   { id: 'storyboard:read', label: 'Read Storyboards', desc: 'Inspect projects, beats, voiceovers, render status, and SRT' },
@@ -245,10 +379,35 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
 
   // MCP Setup tab state
   const [setupAgent, setSetupAgent] = useState<AgentType>('claude-code');
-  const [setupEndpointMode, setSetupEndpointMode] = useState<'current' | 'localhost'>('current');
+  const [setupEndpointMode, setSetupEndpointMode] = useState<'live' | 'current' | 'localhost'>('live');
   const [includeLiveTokenInJson, setIncludeLiveTokenInJson] = useState(true);
   const [quickMinting, setQuickMinting] = useState(false);
+  const [verifyingConnection, setVerifyingConnection] = useState(false);
+  const [connectionCheck, setConnectionCheck] = useState<{
+    ok: boolean;
+    toolCount?: number;
+    message: string;
+    checkedAt: number;
+  } | null>(null);
+  const [showDevConfig, setShowDevConfig] = useState(false);
   const [toolSearch, setToolSearch] = useState('');
+
+  // Antigravity Plugin tab state
+  const [pluginGenerating, setPluginGenerating] = useState(false);
+  const [pluginActiveFile, setPluginActiveFile] = useState<
+    'plugin.json' | 'README.md' | 'mcp_config.json' | 'SKILL.md' | 'film-director.md' | 'flowstudio-continuity.md'
+  >('plugin.json');
+  const [pluginBundle, setPluginBundle] = useState<{
+    endpoint: string;
+    manifestUrl: string;
+    skillUrl: string;
+    agentUrl: string;
+    rulesUrl: string;
+    files: Record<
+      'plugin.json' | 'README.md' | 'mcp_config.json' | 'SKILL.md' | 'film-director.md' | 'flowstudio-continuity.md',
+      string
+    >;
+  } | null>(null);
 
   // Open Source & Local Runtime state
   const [enginePreference, setEnginePreference] = useState<'offline-engine' | 'ollama-local'>('offline-engine');
@@ -604,7 +763,11 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
   }, [activity, activityFilter]);
 
   const activeSetupEndpoint =
-    setupEndpointMode === 'localhost' ? 'http://localhost:3000/api/mcp' : mcpEndpoint;
+    setupEndpointMode === 'live'
+      ? LIVE_PRODUCTION_MCP_ENDPOINT
+      : setupEndpointMode === 'localhost'
+        ? 'http://localhost:3000/api/mcp'
+        : mcpEndpoint;
   const activeManifestEndpoint = activeSetupEndpoint.replace(/\/api\/mcp$/, '/api/mcp/manifest');
 
   const tokenPlaceholder =
@@ -612,7 +775,56 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
       ? revealedSecret.secret
       : 'YOUR_VIDCINE_LOCAL_TOKEN';
 
-  const handleQuickMintForSetup = async () => {
+  const verifyTokenHandshake = useCallback(
+    async (secretToVerify: string) => {
+      setVerifyingConnection(true);
+      try {
+        const res = await fetch(withBasePath('/api/mcp'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${secretToVerify}`,
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: `verify-${Date.now()}`,
+            method: 'tools/list',
+            params: {},
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.error) {
+          const errMsg = data?.error?.message || `Handshake returned HTTP ${res.status}`;
+          setConnectionCheck({
+            ok: false,
+            message: errMsg,
+            checkedAt: Date.now(),
+          });
+          return false;
+        }
+        const tools = Array.isArray(data?.result?.tools) ? data.result.tools : [];
+        setConnectionCheck({
+          ok: true,
+          toolCount: tools.length,
+          message: `Connected & verified · ${tools.length} Flow Studio MCP tools ready at ${activeSetupEndpoint}`,
+          checkedAt: Date.now(),
+        });
+        return true;
+      } catch (err: any) {
+        setConnectionCheck({
+          ok: false,
+          message: err?.message || 'Could not verify live MCP connection.',
+          checkedAt: Date.now(),
+        });
+        return false;
+      } finally {
+        setVerifyingConnection(false);
+      }
+    },
+    [activeSetupEndpoint],
+  );
+
+  const handleQuickMintForSetup = async (verifyAfter = false) => {
     const agentLabel = AGENT_OPTIONS.find((a) => a.id === setupAgent)?.label || 'MCP Agent';
     setQuickMinting(true);
     setErrorBanner(null);
@@ -621,7 +833,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: `${agentLabel} Local Setup`,
+          name: `${agentLabel} Zero-Code Setup`,
           agentType: setupAgent,
           scopes: ['storyboard:read', 'storyboard:write', 'video:render'],
         }),
@@ -632,11 +844,340 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
       setPlaygroundToken(data.secret);
       setIncludeLiveTokenInJson(true);
       await refreshHubData();
+      if (verifyAfter && data.secret) {
+        await verifyTokenHandshake(data.secret);
+      }
     } catch (err: any) {
       setErrorBanner(err?.message || 'Could not generate local token.');
     } finally {
       setQuickMinting(false);
     }
+  };
+
+  const handleOneClickZeroCodeConnect = async () => {
+    if (revealedSecret?.secret) {
+      await verifyTokenHandshake(revealedSecret.secret);
+      return;
+    }
+    await handleQuickMintForSetup(true);
+  };
+
+  const activeZeroCodeGuide = ZERO_CODE_GUIDES[setupAgent];
+
+  const zeroCodeHandoffMessage = useMemo(() => {
+    const authLine = revealedSecret?.secret
+      ? `Authorization: Bearer ${revealedSecret.secret}`
+      : 'Authorization: Bearer YOUR_VIDCINE_LOCAL_TOKEN';
+    return [
+      `Connect to my live Flow Studio MCP server (zero coding):`,
+      ``,
+      `Server Name: Flow Studio`,
+      `Live App URL: ${LIVE_PRODUCTION_APP_URL}`,
+      `MCP Server URL: ${activeSetupEndpoint}`,
+      `Manifest URL: ${activeManifestEndpoint}`,
+      `Transport: Streamable HTTP (MCP 2025-03-26)`,
+      `${authLine}`,
+      ``,
+      `Once connected, call vidcine_get_storyboard to inspect my current project, then help me write, edit, and render scenes directly on the timeline.`,
+    ].join('\n');
+  }, [activeSetupEndpoint, activeManifestEndpoint, revealedSecret]);
+
+  const activePluginBaseUrl = useMemo(
+    () => activeSetupEndpoint.replace(/\/api\/mcp$/, ''),
+    [activeSetupEndpoint],
+  );
+
+  const antigravityPluginManifestUrl = `${activePluginBaseUrl}/api/plugins/antigravity/plugin.json`;
+  const antigravityPluginSkillUrl = `${activePluginBaseUrl}/api/plugins/antigravity/SKILL.md`;
+  const antigravityPluginAgentUrl = `${activePluginBaseUrl}/api/plugins/antigravity/agents/film-director.md`;
+  const antigravityPluginRulesUrl = `${activePluginBaseUrl}/api/plugins/antigravity/rules/flowstudio-continuity.md`;
+
+  const resolvedAntigravityFiles = useMemo(() => {
+    if (pluginBundle && pluginBundle.endpoint === activeSetupEndpoint) {
+      return pluginBundle.files;
+    }
+    const authorUrl = activePluginBaseUrl.startsWith('https://')
+      ? activePluginBaseUrl
+      : LIVE_PRODUCTION_APP_URL;
+    return {
+      'plugin.json': JSON.stringify(
+        {
+          $schema: 'https://antigravity.google/schemas/v1/plugin.json',
+          name: 'flowstudio',
+          displayName: 'Flow Studio',
+          version: '1.0.0',
+          description:
+            'Direct complete films, multi-shot storyboards, camera and lighting blueprints, voiceover subtitles, and live video renders inside Flow Studio directly from Antigravity.',
+          author: {
+            name: 'VidCine',
+            url: authorUrl,
+          },
+        },
+        null,
+        2,
+      ),
+      'README.md': [
+        '# Flow Studio for Antigravity',
+        '',
+        `Connect **Flow Studio** (${activePluginBaseUrl}) directly inside **Google Antigravity** to orchestrate multi-shot films, storyboards, camera and lighting blueprints, synced voiceover subtitles, and live browser canvas video renders.`,
+        '',
+        '## Included Components',
+        `- **MCP Server (\`flowstudio\`)** — Streamable HTTP endpoint at \`${activeSetupEndpoint}\``,
+        '- **Agent Skill (`skills/flow-studio-director/SKILL.md`)** — Multi-shot directing and rendering protocol',
+        '- **Custom Subagent (`agents/film-director.md`)** — Cinematographer & director subagent',
+        '- **Workspace Rules (`rules/flowstudio-continuity.md`)** — Continuity, pacing, and token-safety guardrails',
+        '',
+        '## Local Validation & Installation',
+        '```bash',
+        'agy plugin validate --strict ./flowstudio-plugin',
+        'agy plugin install ./flowstudio-plugin',
+        'agy plugin list',
+        '```',
+      ].join('\n'),
+      'mcp_config.json': JSON.stringify(
+        {
+          mcpServers: {
+            flowstudio: {
+              serverUrl: activeSetupEndpoint,
+              url: activeSetupEndpoint,
+              transport: 'streamable-http',
+              headers: {
+                Authorization: 'Bearer ${FLOW_STUDIO_TOKEN}',
+              },
+            },
+          },
+        },
+        null,
+        2,
+      ),
+      'SKILL.md': [
+        '---',
+        'name: flow-studio-director',
+        `description: Direct complete multi-shot films, storyboards, camera and lighting blueprints, voiceovers, subtitles, and live video renders inside Flow Studio (${activePluginBaseUrl}) via MCP.`,
+        '---',
+        '',
+        '# Flow Studio Director Skill',
+        '',
+        `Use the \`flowstudio\` MCP server (\`${activeSetupEndpoint}\`) whenever the user wants to create, inspect, refine, subtitle, or render a video storyboard in Flow Studio.`,
+        '',
+        '## Core Workflow',
+        '1. Call `vidcine_get_storyboard` before editing an active project to preserve continuity.',
+        '2. Build concrete shot prompts with camera framing, lighting, voiceover, and short `onScreenText`.',
+        '3. Call `vidcine_update_subtitles` to sync captions (`bold_impact`, `mrbeast`, `minimalist`, `neon_vibe`).',
+        `4. Call \`vidcine_render_storyboard\` while Flow Studio is open at ${activePluginBaseUrl}, or export \`.SRT\` via \`vidcine_export_srt\`.`,
+      ].join('\n'),
+      'film-director.md': [
+        '---',
+        'name: film-director',
+        'description: Specialized cinematic director subagent for breaking scripts and premises into multi-shot camera, lens, lighting, pacing, and subtitle blueprints in Flow Studio.',
+        '---',
+        '',
+        '# Film Director Subagent',
+        '',
+        `You act as an experienced film director and cinematographer orchestrating timelines inside **Flow Studio** (${activePluginBaseUrl}).`,
+        '- Break premises into cohesive 3-to-8 shot storyboards with `vidcine_create_storyboard`.',
+        '- Maintain wardrobe, lighting palette, lens language, and recurring character continuity across shots.',
+        '- Keep voiceover narration paced to each beat duration and kinetic titles under 5 words.',
+      ].join('\n'),
+      'flowstudio-continuity.md': [
+        '---',
+        'description: Continuity, pacing, and security rules when orchestrating Flow Studio projects via Antigravity MCP tools.',
+        '---',
+        '',
+        '# Flow Studio Continuity & Production Rules',
+        '',
+        '1. Always call `vidcine_get_storyboard` before modifying an existing project.',
+        '2. Never hardcode `vc_live_*` bearer tokens in `mcp_config.json` or version control; always use `${FLOW_STUDIO_TOKEN}`.',
+        '3. Keep voiceovers natural for 4–8 second beats and on-screen text to 2–5 words.',
+        `4. Keep ${activePluginBaseUrl} open when calling \`vidcine_render_storyboard\`.`,
+      ].join('\n'),
+    };
+  }, [pluginBundle, activeSetupEndpoint, activePluginBaseUrl]);
+
+  const handleBuildAndVerifyAntigravityPlugin = async (rotateToken = false) => {
+    setPluginGenerating(true);
+    setErrorBanner(null);
+    try {
+      const res = await fetch(withBasePath('/api/plugins/antigravity/install-bundle'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          endpointUrl: activeSetupEndpoint,
+          existingSecret: !rotateToken && revealedSecret?.secret ? revealedSecret.secret : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not build Antigravity plugin package.');
+      if (data.token && data.secret) {
+        setRevealedSecret({ token: data.token, secret: data.secret });
+        setPlaygroundToken(data.secret);
+        setIncludeLiveTokenInJson(true);
+      }
+      setPluginBundle({
+        endpoint: data.endpoint,
+        manifestUrl: data.manifestUrl,
+        skillUrl: data.skillUrl,
+        agentUrl: data.agentUrl,
+        rulesUrl: data.rulesUrl,
+        files: data.files,
+      });
+      await refreshHubData();
+      if (data.secret) {
+        await verifyTokenHandshake(data.secret);
+      }
+    } catch (err: any) {
+      setErrorBanner(err?.message || 'Could not generate Antigravity plugin bundle.');
+    } finally {
+      setPluginGenerating(false);
+    }
+  };
+
+  const antigravitySelfInstallPrompt = useMemo(() => {
+    const authToken = revealedSecret?.secret || 'YOUR_FLOW_STUDIO_TOKEN';
+    return [
+      `Install and verify the Flow Studio Antigravity plugin (flowstudio-plugin) right now:`,
+      ``,
+      `1. Register the remote MCP server "flowstudio" in ~/.gemini/antigravity/mcp_config.json (preserving existing servers):`,
+      `   - serverUrl / url: ${activeSetupEndpoint}`,
+      `   - transport: streamable-http`,
+      `   - header: Authorization: Bearer ${authToken}`,
+      `2. Save the official plugin components into ./flowstudio-plugin/:`,
+      `   - plugin.json from ${antigravityPluginManifestUrl}`,
+      `   - skills/flow-studio-director/SKILL.md from ${antigravityPluginSkillUrl}`,
+      `   - agents/film-director.md from ${antigravityPluginAgentUrl}`,
+      `   - rules/flowstudio-continuity.md from ${antigravityPluginRulesUrl}`,
+      `3. Run "agy plugin validate --strict ./flowstudio-plugin" and "agy plugin install ./flowstudio-plugin".`,
+      `4. Call vidcine_get_storyboard on the flowstudio MCP server and report the active project title and shot count.`,
+    ].join('\n');
+  }, [
+    activeSetupEndpoint,
+    antigravityPluginManifestUrl,
+    antigravityPluginSkillUrl,
+    antigravityPluginAgentUrl,
+    antigravityPluginRulesUrl,
+    revealedSecret,
+  ]);
+
+  const buildAntigravityUnixInstaller = () => {
+    const authToken = revealedSecret?.secret || 'YOUR_FLOW_STUDIO_TOKEN';
+    return `#!/usr/bin/env bash
+set -euo pipefail
+
+echo "Packaging & installing Flow Studio Plugin for Google Antigravity..."
+PLUGIN_DIR="./flowstudio-plugin"
+ANTIGRAVITY_DIR="\${HOME}/.gemini/antigravity"
+
+mkdir -p "\${PLUGIN_DIR}/skills/flow-studio-director" "\${PLUGIN_DIR}/agents" "\${PLUGIN_DIR}/rules" "\${ANTIGRAVITY_DIR}"
+
+cat <<'EOF' > "\${PLUGIN_DIR}/plugin.json"
+${resolvedAntigravityFiles['plugin.json']}
+EOF
+
+cat <<'EOF' > "\${PLUGIN_DIR}/README.md"
+${resolvedAntigravityFiles['README.md']}
+EOF
+
+cat <<'EOF' > "\${PLUGIN_DIR}/mcp_config.json"
+${resolvedAntigravityFiles['mcp_config.json']}
+EOF
+
+cat <<'EOF' > "\${PLUGIN_DIR}/skills/flow-studio-director/SKILL.md"
+${resolvedAntigravityFiles['SKILL.md']}
+EOF
+
+cat <<'EOF' > "\${PLUGIN_DIR}/agents/film-director.md"
+${resolvedAntigravityFiles['film-director.md']}
+EOF
+
+cat <<'EOF' > "\${PLUGIN_DIR}/rules/flowstudio-continuity.md"
+${resolvedAntigravityFiles['flowstudio-continuity.md']}
+EOF
+
+node -e '
+const fs = require("fs");
+const path = require("path");
+const cfgPath = path.join(process.env.HOME, ".gemini", "antigravity", "mcp_config.json");
+let cfg = { mcpServers: {} };
+if (fs.existsSync(cfgPath)) {
+  try { cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8")); } catch {}
+}
+cfg.mcpServers = cfg.mcpServers || {};
+cfg.mcpServers["flowstudio"] = {
+  serverUrl: ${JSON.stringify(activeSetupEndpoint)},
+  url: ${JSON.stringify(activeSetupEndpoint)},
+  transport: "streamable-http",
+  headers: { Authorization: "Bearer " + ${JSON.stringify(authToken)} }
+};
+fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
+console.log("Updated " + cfgPath);
+'
+
+if command -v agy >/dev/null 2>&1; then
+  agy plugin validate --strict "\${PLUGIN_DIR}"
+  agy plugin install "\${PLUGIN_DIR}"
+  agy plugin list
+else
+  echo "Created \${PLUGIN_DIR} (strict Marketplace layout). Run: agy plugin validate --strict ./flowstudio-plugin && agy plugin install ./flowstudio-plugin"
+fi
+`;
+  };
+
+  const buildAntigravityWindowsInstaller = () => {
+    const authToken = revealedSecret?.secret || 'YOUR_FLOW_STUDIO_TOKEN';
+    return `$ErrorActionPreference = "Stop"
+Write-Host "Packaging & installing Flow Studio Plugin for Google Antigravity..."
+
+$PluginDir = ".\\flowstudio-plugin"
+$AntigravityDir = Join-Path $HOME ".gemini\\antigravity"
+
+New-Item -ItemType Directory -Force -Path "$PluginDir\\skills\\flow-studio-director", "$PluginDir\\agents", "$PluginDir\\rules", $AntigravityDir | Out-Null
+
+@'
+${resolvedAntigravityFiles['plugin.json']}
+'@ | Set-Content -Encoding UTF8 (Join-Path $PluginDir "plugin.json")
+
+@'
+${resolvedAntigravityFiles['README.md']}
+'@ | Set-Content -Encoding UTF8 (Join-Path $PluginDir "README.md")
+
+@'
+${resolvedAntigravityFiles['mcp_config.json']}
+'@ | Set-Content -Encoding UTF8 (Join-Path $PluginDir "mcp_config.json")
+
+@'
+${resolvedAntigravityFiles['SKILL.md']}
+'@ | Set-Content -Encoding UTF8 (Join-Path $PluginDir "skills\\flow-studio-director\\SKILL.md")
+
+@'
+${resolvedAntigravityFiles['film-director.md']}
+'@ | Set-Content -Encoding UTF8 (Join-Path $PluginDir "agents\\film-director.md")
+
+@'
+${resolvedAntigravityFiles['flowstudio-continuity.md']}
+'@ | Set-Content -Encoding UTF8 (Join-Path $PluginDir "rules\\flowstudio-continuity.md")
+
+$CfgPath = Join-Path $AntigravityDir "mcp_config.json"
+$Cfg = @{ mcpServers = @{} }
+if (Test-Path $CfgPath) {
+  try { $Cfg = Get-Content $CfgPath -Raw | ConvertFrom-Json -AsHashtable } catch {}
+}
+if (-not $Cfg.ContainsKey("mcpServers")) { $Cfg["mcpServers"] = @{} }
+$Cfg["mcpServers"]["flowstudio"] = @{
+  serverUrl = "${activeSetupEndpoint}"
+  url = "${activeSetupEndpoint}"
+  transport = "streamable-http"
+  headers = @{ Authorization = "Bearer ${authToken}" }
+}
+$Cfg | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 $CfgPath
+
+if (Get-Command agy -ErrorAction SilentlyContinue) {
+  agy plugin validate --strict $PluginDir
+  agy plugin install $PluginDir
+  agy plugin list
+} else {
+  Write-Host "Created $PluginDir (strict Marketplace layout). Run: agy plugin validate --strict ./flowstudio-plugin"
+}
+`;
   };
 
   const setupConfig = useMemo(() => {
@@ -1216,15 +1757,487 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
               </>
             )}
 
-            {/* 2. MCP SETUP (Step-by-Step Guide & Pre-Configured JSON File Template) */}
+            {/* 1B. ANTIGRAVITY AGENT PLUGIN (Official Google Antigravity Marketplace Package + 1-Click Installer) */}
+            {section === 'antigravity-plugin' && (
+              <>
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-2xl font-bold tracking-tight text-white">Flow Studio Plugin for Antigravity</h1>
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
+                      flowstudio · Marketplace Ready (v1 Schema)
+                    </span>
+                  </div>
+                  <p className="text-sm text-zinc-400 max-w-2xl leading-relaxed">
+                    Packaged in <span className="font-mono text-zinc-200">flowstudio-plugin/</span> and{' '}
+                    <span className="font-mono text-zinc-200">.antigravity-plugin/plugin.json</span> for the official
+                    Google Antigravity Plugins Marketplace (<span className="font-mono text-zinc-300">antigravity-plugins-partners</span>)
+                    —with <span className="font-mono text-zinc-200">mcp_config.json</span>,{' '}
+                    <span className="font-mono text-zinc-200">skills/</span>,{' '}
+                    <span className="font-mono text-zinc-200">agents/</span>, and{' '}
+                    <span className="font-mono text-zinc-200">rules/</span>.
+                  </p>
+                </div>
+
+                {/* Target Endpoint Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-lg bg-zinc-900 border border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => setSetupEndpointMode('live')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        setupEndpointMode === 'live'
+                          ? 'bg-zinc-100 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      Live (vidcine.com/flowstudio)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSetupEndpointMode('current')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        setupEndpointMode === 'current'
+                          ? 'bg-zinc-100 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      Current Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSetupEndpointMode('localhost')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        setupEndpointMode === 'localhost'
+                          ? 'bg-zinc-100 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      Localhost (:3000)
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleBuildAndVerifyAntigravityPlugin(false)}
+                      disabled={pluginGenerating || verifyingConnection}
+                      className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-50 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">
+                        {pluginGenerating || verifyingConnection ? 'progress_activity' : 'bolt'}
+                      </span>
+                      <span>
+                        {pluginGenerating
+                          ? 'Building Plugin...'
+                          : verifyingConnection
+                            ? 'Verifying Plugin...'
+                            : revealedSecret
+                              ? 'Verify Plugin Connection'
+                              : '1-Click Generate & Verify Plugin'}
+                      </span>
+                    </button>
+
+                    {revealedSecret && (
+                      <button
+                        type="button"
+                        onClick={() => handleBuildAndVerifyAntigravityPlugin(true)}
+                        disabled={pluginGenerating || verifyingConnection}
+                        className="px-3 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Rotate Plugin Token
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live Plugin Verification Status */}
+                {connectionCheck && (
+                  <div
+                    className={`px-4 py-3 rounded-lg border flex items-center justify-between gap-3 text-xs ${
+                      connectionCheck.ok
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-red-500/10 border-red-500/30 text-red-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="material-symbols-outlined text-[16px] shrink-0">
+                        {connectionCheck.ok ? 'check_circle' : 'error'}
+                      </span>
+                      <span className="truncate">
+                        {connectionCheck.ok
+                          ? `Antigravity Plugin Verified · ${connectionCheck.toolCount ?? 11} MCP tools + Skill + Film Director Agent + Rules ready`
+                          : connectionCheck.message}
+                      </span>
+                    </div>
+                    <span className="text-[11px] opacity-75 whitespace-nowrap shrink-0">
+                      {formatTimestamp(connectionCheck.checkedAt)}
+                    </span>
+                  </div>
+                )}
+
+                {/* Google Antigravity Marketplace Submission & CLI Commands */}
+                <section className="border border-zinc-800 rounded-lg bg-[#111115] divide-y divide-zinc-800/80">
+                  <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">
+                        Publish to Google Antigravity Marketplace
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Your repo includes the strict <span className="font-mono text-zinc-200">flowstudio-plugin/</span>{' '}
+                        package with official <span className="font-mono text-zinc-200">v1/plugin.json</span> schema,{' '}
+                        <span className="font-mono text-zinc-200">https://</span> author URL, and secret-free{' '}
+                        <span className="font-mono text-zinc-200">mcp_config.json</span>.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-mono text-emerald-400 whitespace-nowrap shrink-0">
+                      antigravity-plugins-partners
+                    </span>
+                  </div>
+
+                  <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      {
+                        id: 'agy-validate',
+                        step: 'STEP 01 · STRICT VALIDATE',
+                        label: 'Validate plugin.json, MCP config & components',
+                        cmd: 'agy plugin validate --strict ./flowstudio-plugin',
+                      },
+                      {
+                        id: 'agy-local',
+                        step: 'STEP 02 · LOCAL INSTALL & VERIFY',
+                        label: 'Install locally and confirm enabled in Antigravity',
+                        cmd: 'agy plugin install ./flowstudio-plugin && agy plugin list',
+                      },
+                      {
+                        id: 'agy-github',
+                        step: 'STEP 03 · INSTANT GITHUB DISTRIBUTION',
+                        label: 'Anyone can install directly from your public GitHub repo',
+                        cmd: 'agy plugin install https://github.com/<your-username>/<your-flowstudio-repo>',
+                      },
+                      {
+                        id: 'agy-marketplace',
+                        step: 'STEP 04 · OFFICIAL MARKETPLACE INSTALL',
+                        label: 'Available after Google partner intake approval',
+                        cmd: 'agy plugin install flowstudio@antigravity-plugins-partners',
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3.5 rounded-lg bg-[#09090b] border border-zinc-800 flex flex-col justify-between gap-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-semibold text-amber-400">{item.step}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyText(item.id, item.cmd)}
+                            className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer whitespace-nowrap"
+                          >
+                            {copiedId === item.id ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                        <p className="text-xs text-zinc-400">{item.label}</p>
+                        <pre className="p-2.5 rounded bg-zinc-950 border border-zinc-800/80 text-xs font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap break-all">
+                          {item.cmd}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Zero-Coding Install Options */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Method 1: Zero-Coding Antigravity Self-Install */}
+                  <section className="border border-zinc-800 rounded-lg bg-[#111115] p-5 flex flex-col justify-between gap-4">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold text-amber-400">OPTION 01 · ZERO CODING</span>
+                        <span className="text-[11px] text-emerald-400 font-medium">Recommended</span>
+                      </div>
+                      <h2 className="text-base font-semibold text-white">Let Antigravity Install Itself</h2>
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                        Click <span className="text-zinc-200 font-medium">1-Click Generate & Verify Plugin</span> above,
+                        then paste this prompt straight into Antigravity Agent chat to register{' '}
+                        <span className="font-mono text-zinc-300">flowstudio</span>, install the skill, agent, and rules,
+                        and verify live storyboard sync automatically.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyText('ag-self-install', antigravitySelfInstallPrompt)}
+                        className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">content_copy</span>
+                        <span>
+                          {copiedId === 'ag-self-install'
+                            ? 'Copied Self-Install Prompt'
+                            : 'Copy Antigravity Self-Install Prompt'}
+                        </span>
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* Method 2: 1-Click Installer Script */}
+                  <section className="border border-zinc-800 rounded-lg bg-[#111115] p-5 flex flex-col justify-between gap-4">
+                    <div className="flex flex-col gap-2">
+                      <span className="font-mono text-xs font-semibold text-amber-400">OPTION 02 · 1-CLICK INSTALLER</span>
+                      <h2 className="text-base font-semibold text-white">Download Auto-Installer & Validator</h2>
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                        Creates the official <span className="font-mono text-zinc-300">flowstudio-plugin/</span> folder,
+                        merges <span className="font-mono text-zinc-300">flowstudio</span> into{' '}
+                        <span className="font-mono text-zinc-300">~/.gemini/antigravity/mcp_config.json</span>, and runs{' '}
+                        <span className="font-mono text-zinc-300">agy plugin validate --strict</span> automatically.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadTextFile(
+                            'install-flowstudio-antigravity.sh',
+                            buildAntigravityUnixInstaller(),
+                            'text/x-shellscript',
+                          )
+                        }
+                        className="px-3.5 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">download</span>
+                        <span>macOS / Linux (.sh)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadTextFile(
+                            'install-flowstudio-antigravity.ps1',
+                            buildAntigravityWindowsInstaller(),
+                            'text/plain',
+                          )
+                        }
+                        className="px-3.5 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">download</span>
+                        <span>Windows PowerShell (.ps1)</span>
+                      </button>
+                    </div>
+                  </section>
+                </div>
+
+                {/* Live Plugin Discovery Endpoints */}
+                <section className="border border-zinc-800 rounded-lg bg-[#111115] divide-y divide-zinc-800/80">
+                  <div className="p-5">
+                    <h2 className="text-base font-semibold text-white">Live Antigravity Plugin Endpoints</h2>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      Hosted directly on your live Flow Studio deployment for plugin discovery & remote MCP connection.
+                    </p>
+                  </div>
+
+                  <div className="p-5 flex flex-col gap-2.5">
+                    {[
+                      {
+                        id: 'ag-manifest-url',
+                        label: 'Plugin Manifest URL',
+                        sub: 'Official v1 plugin.json',
+                        value: antigravityPluginManifestUrl,
+                        color: 'text-emerald-300',
+                      },
+                      {
+                        id: 'ag-mcp-url',
+                        label: 'MCP Server URL',
+                        sub: 'Streamable HTTP endpoint',
+                        value: activeSetupEndpoint,
+                        color: 'text-zinc-200',
+                      },
+                      {
+                        id: 'ag-skill-url',
+                        label: 'Agent Skill URL',
+                        sub: 'skills/flow-studio-director/SKILL.md',
+                        value: antigravityPluginSkillUrl,
+                        color: 'text-zinc-200',
+                      },
+                      {
+                        id: 'ag-token-val',
+                        label: 'FLOW_STUDIO_TOKEN',
+                        sub: 'Local env var (never commit)',
+                        value: revealedSecret?.secret
+                          ? revealedSecret.secret
+                          : 'Click "1-Click Generate & Verify Plugin" above to mint token',
+                        color: revealedSecret?.secret ? 'text-amber-300' : 'text-zinc-500',
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.id}
+                        className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] items-center gap-2.5 p-3 rounded-lg bg-[#09090b] border border-zinc-800"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-xs font-medium text-white">{row.label}</span>
+                          <span className="text-[11px] text-zinc-500">{row.sub}</span>
+                        </div>
+                        <div className={`font-mono text-xs break-all ${row.color}`}>{row.value}</div>
+                        <button
+                          type="button"
+                          disabled={row.id === 'ag-token-val' && !revealedSecret?.secret}
+                          onClick={() => copyText(row.id, row.value)}
+                          className="px-3 py-1.5 rounded-md border border-zinc-700 hover:bg-zinc-800 disabled:opacity-40 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer justify-self-start sm:justify-self-end"
+                        >
+                          {copiedId === row.id ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Interactive Marketplace Plugin Package Inspector */}
+                <section className="border border-zinc-800 rounded-lg bg-[#111115] p-5 flex flex-col gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">Marketplace Plugin Package (flowstudio-plugin/)</h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Inspect, copy, or download every strict Marketplace file in the plugin directory.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyText(`ag-file-${pluginActiveFile}`, resolvedAntigravityFiles[pluginActiveFile])}
+                        className="px-3 py-1.5 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 whitespace-nowrap cursor-pointer"
+                      >
+                        {copiedId === `ag-file-${pluginActiveFile}` ? 'Copied File' : `Copy ${pluginActiveFile}`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadTextFile(
+                            pluginActiveFile,
+                            resolvedAntigravityFiles[pluginActiveFile],
+                            pluginActiveFile.endsWith('.json') ? 'application/json' : 'text/markdown',
+                          )
+                        }
+                        className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">download</span>
+                        <span>Download {pluginActiveFile}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-lg bg-zinc-900 border border-zinc-800 self-start">
+                    {(
+                      [
+                        'plugin.json',
+                        'README.md',
+                        'mcp_config.json',
+                        'SKILL.md',
+                        'film-director.md',
+                        'flowstudio-continuity.md',
+                      ] as const
+                    ).map((fname) => (
+                      <button
+                        key={fname}
+                        type="button"
+                        onClick={() => setPluginActiveFile(fname)}
+                        className={`px-3 py-1.5 rounded-md text-xs font-mono transition-colors whitespace-nowrap cursor-pointer ${
+                          pluginActiveFile === fname
+                            ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                            : 'text-zinc-400 hover:text-zinc-100'
+                        }`}
+                      >
+                        {fname}
+                      </button>
+                    ))}
+                  </div>
+
+                  <pre className="p-4 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-100 overflow-x-auto whitespace-pre max-h-[360px] overflow-y-auto dark-scrollbar">
+                    {resolvedAntigravityFiles[pluginActiveFile]}
+                  </pre>
+                </section>
+
+                {/* Starter Commands Inside Antigravity */}
+                <section className="border border-zinc-800 rounded-lg bg-[#111115] p-5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">Try It in Antigravity Agent</h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Once installed, run these commands inside Antigravity to control Flow Studio live.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSection('playground')}
+                      className="text-xs font-medium text-amber-400 hover:text-amber-300 cursor-pointer whitespace-nowrap"
+                    >
+                      Test Live in Playground →
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      {
+                        id: 'ag-cmd-1',
+                        title: 'Direct a 4-shot film via /flow-director',
+                        prompt:
+                          '/flow-director Create a 4-shot 16:9 Cyberpunk Neon trailer about Mara Vance discovering a hidden signal tower, then render all shots with bold_impact subtitles.',
+                      },
+                      {
+                        id: 'ag-cmd-2',
+                        title: 'Inspect & refine the open timeline',
+                        prompt:
+                          'Use the flow-studio plugin to inspect my active storyboard, upgrade the camera angles and lighting prompts for maximum cinema realism, and export the .SRT subtitles.',
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-4 rounded-lg bg-[#09090b] border border-zinc-800 flex flex-col justify-between gap-3"
+                      >
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-xs font-semibold text-white">{item.title}</span>
+                          <p className="text-xs font-mono text-zinc-300 leading-relaxed">{item.prompt}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyText(item.id, item.prompt)}
+                          className="self-start text-xs font-medium text-amber-400 hover:text-amber-300 cursor-pointer"
+                        >
+                          {copiedId === item.id ? 'Copied Command' : 'Copy Command'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* 2. MCP SETUP (Zero-Coding Connection Setup + Collapsible Developer JSON/CLI) */}
             {section === 'setup' && (
               <>
                 <div className="flex flex-col gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-white">MCP Setup</h1>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-2xl font-bold tracking-tight text-white">MCP Setup</h1>
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
+                      Zero-Coding Setup
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSection('antigravity-plugin')}
+                      className="px-2.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-[11px] font-medium text-amber-300 transition-colors cursor-pointer"
+                    >
+                      Install as Antigravity Plugin →
+                    </button>
+                  </div>
                   <p className="text-sm text-zinc-400 max-w-2xl leading-relaxed">
-                    Follow the step-by-step instructions and download a pre-configured JSON file template to connect
-                    your local Claude Code, Antigravity, OpenAI Codex, or Grok agent directly to Flow Studio—with
-                    zero cloud API keys.
+                    Connect Claude, Antigravity, OpenAI Codex, Grok, or any MCP app to your live Flow Studio at{' '}
+                    <a
+                      href={LIVE_PRODUCTION_APP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-zinc-200 underline decoration-zinc-600 hover:text-white"
+                    >
+                      vidcine.com/flowstudio
+                    </a>{' '}
+                    by copying 3 fields—no coding, no terminal commands, and zero cloud API keys.
                   </p>
                 </div>
 
@@ -1247,7 +2260,18 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-1.5 p-1 rounded-lg bg-zinc-900 border border-zinc-800 self-start">
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-lg bg-zinc-900 border border-zinc-800 self-start">
+                    <button
+                      type="button"
+                      onClick={() => setSetupEndpointMode('live')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        setupEndpointMode === 'live'
+                          ? 'bg-zinc-100 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      Live (vidcine.com/flowstudio)
+                    </button>
                     <button
                       type="button"
                       onClick={() => setSetupEndpointMode('current')}
@@ -1257,7 +2281,7 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
-                      Current Studio URL
+                      Current Preview
                     </button>
                     <button
                       type="button"
@@ -1273,160 +2297,348 @@ export const AgentConnectorsHub: React.FC<AgentConnectorsHubProps> = ({
                   </div>
                 </div>
 
-                {/* Step-by-Step Instructions */}
+                {/* Primary Zero-Coding Connection Card */}
                 <section className="border border-zinc-800 rounded-lg bg-[#111115] divide-y divide-zinc-800/80">
-                  <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h2 className="text-base font-semibold text-white">
-                        Connect {setupConfig.agentName} in 4 Steps
-                      </h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        Target endpoint:{' '}
-                        <span className="font-mono text-zinc-200">{activeSetupEndpoint}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={handleQuickMintForSetup}
-                        disabled={quickMinting}
-                        className="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-50 text-zinc-950 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        {quickMinting
-                          ? 'Minting Token...'
-                          : revealedSecret
-                            ? 'Mint New Local Token'
-                            : `Quick-Mint Token for ${setupConfig.agentName}`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSection('tokens')}
-                        className="px-3 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        Manage Tokens
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-800/80">
-                    {setupConfig.steps.slice(0, 2).map((step) => (
-                      <div key={step.num} className="p-5 flex flex-col gap-1.5">
-                        <span className="font-mono text-xs font-semibold text-amber-400">{step.num}</span>
-                        <h3 className="text-sm font-semibold text-white">{step.title}</h3>
-                        <p className="text-xs text-zinc-400 leading-relaxed">{step.detail}</p>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-800/80">
-                    {setupConfig.steps.slice(2, 4).map((step) => (
-                      <div key={step.num} className="p-5 flex flex-col gap-1.5">
-                        <span className="font-mono text-xs font-semibold text-amber-400">{step.num}</span>
-                        <h3 className="text-sm font-semibold text-white">{step.title}</h3>
-                        <p className="text-xs text-zinc-400 leading-relaxed">{step.detail}</p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Pre-Configured JSON File Template */}
-                <section className="border border-zinc-800 rounded-lg p-5 bg-[#111115] flex flex-col gap-5">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex flex-col gap-1">
                       <h2 className="text-base font-semibold text-white">
-                        Pre-Configured JSON File Template
+                        Zero-Coding Connection for {activeZeroCodeGuide.clientTitle}
                       </h2>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                        <span className="font-mono text-zinc-200">{setupConfig.jsonFilename}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>Save to: {setupConfig.savePath}</span>
-                      </div>
+                      <p className="text-xs text-zinc-400">
+                        In your app, open{' '}
+                        <span className="text-zinc-200 font-medium">{activeZeroCodeGuide.menuPath}</span> and paste the
+                        fields below.
+                      </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleOneClickZeroCodeConnect}
+                        disabled={quickMinting || verifyingConnection}
+                        className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-50 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">
+                          {quickMinting || verifyingConnection ? 'progress_activity' : 'bolt'}
+                        </span>
+                        <span>
+                          {quickMinting
+                            ? 'Generating Token...'
+                            : verifyingConnection
+                              ? 'Verifying Connection...'
+                              : revealedSecret
+                                ? 'Test Live Connection'
+                                : '1-Click Setup & Verify'}
+                        </span>
+                      </button>
+
                       {revealedSecret && (
                         <button
                           type="button"
-                          onClick={() => setIncludeLiveTokenInJson((v) => !v)}
-                          className="px-3 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 whitespace-nowrap cursor-pointer"
+                          onClick={() => handleQuickMintForSetup(true)}
+                          disabled={quickMinting || verifyingConnection}
+                          className="px-3 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
                         >
-                          {includeLiveTokenInJson ? 'Use Placeholder Token' : 'Inject Minted Token'}
+                          Rotate Token
                         </button>
                       )}
+                    </div>
+                  </div>
+
+                  {/* Live Handshake Verification Status */}
+                  {connectionCheck && (
+                    <div
+                      className={`px-5 py-3 flex items-center justify-between gap-3 text-xs ${
+                        connectionCheck.ok
+                          ? 'bg-emerald-500/10 text-emerald-300'
+                          : 'bg-red-500/10 text-red-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="material-symbols-outlined text-[16px] shrink-0">
+                          {connectionCheck.ok ? 'check_circle' : 'error'}
+                        </span>
+                        <span className="truncate">{connectionCheck.message}</span>
+                      </div>
+                      <span className="text-[11px] opacity-75 whitespace-nowrap shrink-0">
+                        {formatTimestamp(connectionCheck.checkedAt)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* 3 Simple Copy-Paste Fields (Zero Code / Zero JSON) */}
+                  <div className="p-5 flex flex-col gap-3">
+                    {/* Field 1: Connector Name */}
+                    <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr_auto] items-center gap-2.5 p-3 rounded-lg bg-[#09090b] border border-zinc-800">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-medium text-white">1. Connector Name</span>
+                        <span className="text-[11px] text-zinc-500">Display label</span>
+                      </div>
+                      <div className="font-mono text-xs text-zinc-200 truncate">Flow Studio</div>
                       <button
                         type="button"
-                        onClick={() => copyText('setup-json', setupConfig.jsonTemplate)}
-                        className="px-3.5 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-white whitespace-nowrap cursor-pointer"
+                        onClick={() => copyText('zc-name', 'Flow Studio')}
+                        className="px-3 py-1.5 rounded-md border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer justify-self-start sm:justify-self-end"
                       >
-                        {copiedId === 'setup-json' ? 'Copied JSON' : 'Copy JSON'}
+                        {copiedId === 'zc-name' ? 'Copied' : 'Copy Name'}
                       </button>
+                    </div>
+
+                    {/* Field 2: Live MCP Server URL */}
+                    <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr_auto] items-center gap-2.5 p-3 rounded-lg bg-[#09090b] border border-zinc-800">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-medium text-white">2. MCP Server URL</span>
+                        <span className="text-[11px] text-zinc-500">Streamable HTTP</span>
+                      </div>
+                      <div className="font-mono text-xs text-emerald-300 break-all">{activeSetupEndpoint}</div>
+                      <button
+                        type="button"
+                        onClick={() => copyText('zc-url', activeSetupEndpoint)}
+                        className="px-3 py-1.5 rounded-md border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer justify-self-start sm:justify-self-end"
+                      >
+                        {copiedId === 'zc-url' ? 'Copied URL' : 'Copy URL'}
+                      </button>
+                    </div>
+
+                    {/* Field 3: Access Token / Bearer Auth */}
+                    <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr_auto] items-center gap-2.5 p-3 rounded-lg bg-[#09090b] border border-zinc-800">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-medium text-white">3. Access Token</span>
+                        <span className="text-[11px] text-zinc-500">Bearer authentication</span>
+                      </div>
+                      {revealedSecret?.secret ? (
+                        <div className="font-mono text-xs text-amber-300 break-all">
+                          {revealedSecret.secret}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-zinc-400">
+                          Click <span className="text-zinc-200 font-medium">1-Click Setup & Verify</span> to auto-generate
+                          your private token.
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1.5 justify-self-start sm:justify-self-end">
+                        {revealedSecret?.secret ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => copyText('zc-token', revealedSecret.secret)}
+                              className="px-3 py-1.5 rounded-md border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              {copiedId === 'zc-token' ? 'Copied Token' : 'Copy Token'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyText('zc-bearer', `Bearer ${revealedSecret.secret}`)}
+                              className="px-3 py-1.5 rounded-md border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              {copiedId === 'zc-bearer' ? 'Copied Header' : 'Copy Bearer Header'}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickMintForSetup(true)}
+                            disabled={quickMinting || verifyingConnection}
+                            className="px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 disabled:opacity-50 text-zinc-950 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            {quickMinting ? 'Generating...' : 'Generate Token'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3-Step Visual No-Code Guide */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-zinc-800/80">
+                    {activeZeroCodeGuide.steps.map((step) => (
+                      <div key={step.num} className="p-5 flex flex-col gap-1.5">
+                        <span className="font-mono text-xs font-semibold text-amber-400">{step.num}</span>
+                        <h3 className="text-sm font-semibold text-white">{step.title}</h3>
+                        <p className="text-xs text-zinc-400 leading-relaxed">{step.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Zero-Code Quick Actions Footer */}
+                  <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900/30">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyText('zc-handoff', zeroCodeHandoffMessage)}
+                        className="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">content_copy</span>
+                        <span>
+                          {copiedId === 'zc-handoff' ? 'Copied Setup Message' : 'Copy All-in-One Setup Message'}
+                        </span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() =>
                           downloadTextFile(setupConfig.jsonFilename, setupConfig.jsonTemplate, 'application/json')
                         }
-                        className="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className="px-3.5 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-[15px]">download</span>
-                        <span>Download {setupConfig.jsonFilename}</span>
+                        <span>Download Ready Config</span>
                       </button>
-                    </div>
-                  </div>
 
-                  {revealedSecret && includeLiveTokenInJson && (
-                    <div className="text-xs text-emerald-400">
-                      Your newly minted local token (<span className="font-mono">{revealedSecret.token.prefix}</span>) is
-                      pre-filled in this JSON template (memory only — never saved to browser storage).
-                    </div>
-                  )}
-
-                  <pre className="p-4 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-100 overflow-x-auto whitespace-pre">
-                    {setupConfig.jsonTemplate}
-                  </pre>
-
-                  {/* Agent-Specific CLI / Config Companion Block */}
-                  <div className="flex flex-col gap-2 pt-2 border-t border-zinc-800/80">
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-xs font-medium text-zinc-300">{setupConfig.cliLabel}</span>
                       <button
                         type="button"
-                        onClick={() => copyText('setup-cli', setupConfig.cliCommand)}
-                        className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer whitespace-nowrap"
+                        onClick={() => setSection('tokens')}
+                        className="px-3 py-2 rounded-lg border border-zinc-800 hover:bg-zinc-800 text-xs font-medium text-zinc-300 transition-colors whitespace-nowrap cursor-pointer"
                       >
-                        {copiedId === 'setup-cli' ? 'Copied' : 'Copy'}
+                        Manage Tokens
                       </button>
                     </div>
-                    <pre className="p-3.5 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto whitespace-pre-wrap break-all">
-                      {setupConfig.cliCommand}
-                    </pre>
-                  </div>
 
-                  {/* Starter Verification Prompt */}
-                  <div className="flex flex-col gap-2 pt-2 border-t border-zinc-800/80">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-zinc-300">
-                        Step 04 Starter Prompt for {setupConfig.agentName}
+                    <button
+                      type="button"
+                      onClick={() => setSection('playground')}
+                      className="text-xs font-medium text-amber-400 hover:text-amber-300 cursor-pointer whitespace-nowrap self-start sm:self-center"
+                    >
+                      Open Live Playground →
+                    </button>
+                  </div>
+                </section>
+
+                {/* Collapsible Developer JSON, CLI & File Setup */}
+                <section className="border border-zinc-800 rounded-lg bg-[#111115] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowDevConfig((prev) => !prev)}
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-zinc-900/50 transition-colors cursor-pointer"
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-semibold text-white">
+                        Developer Config Files & CLI Commands (Optional)
                       </span>
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => copyText('setup-verify', setupConfig.verifyPrompt)}
-                          className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer whitespace-nowrap"
-                        >
-                          {copiedId === 'setup-verify' ? 'Copied Prompt' : 'Copy Prompt'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSection('playground')}
-                          className="text-xs font-medium text-amber-400 hover:text-amber-300 cursor-pointer whitespace-nowrap"
-                        >
-                          Test in Live Playground →
-                        </button>
+                      <span className="text-xs text-zinc-400">
+                        Need raw <span className="font-mono text-zinc-300">{setupConfig.jsonFilename}</span>, TOML, or
+                        terminal commands for {setupConfig.agentName}? Expand here.
+                      </span>
+                    </div>
+                    <span className="material-symbols-outlined text-[20px] text-zinc-400 shrink-0">
+                      {showDevConfig ? 'expand_less' : 'expand_more'}
+                    </span>
+                  </button>
+
+                  {showDevConfig && (
+                    <div className="border-t border-zinc-800 divide-y divide-zinc-800/80">
+                      {/* 4-Step Developer Instructions */}
+                      <div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-800/80">
+                          {setupConfig.steps.slice(0, 2).map((step) => (
+                            <div key={step.num} className="p-5 flex flex-col gap-1.5">
+                              <span className="font-mono text-xs font-semibold text-amber-400">{step.num}</span>
+                              <h3 className="text-sm font-semibold text-white">{step.title}</h3>
+                              <p className="text-xs text-zinc-400 leading-relaxed">{step.detail}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-800/80 border-t border-zinc-800/80">
+                          {setupConfig.steps.slice(2, 4).map((step) => (
+                            <div key={step.num} className="p-5 flex flex-col gap-1.5">
+                              <span className="font-mono text-xs font-semibold text-amber-400">{step.num}</span>
+                              <h3 className="text-sm font-semibold text-white">{step.title}</h3>
+                              <p className="text-xs text-zinc-400 leading-relaxed">{step.detail}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Pre-Configured JSON File Template */}
+                      <div className="p-5 flex flex-col gap-5">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                          <div className="flex flex-col gap-1">
+                            <h2 className="text-base font-semibold text-white">Pre-Configured JSON File Template</h2>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                              <span className="font-mono text-zinc-200">{setupConfig.jsonFilename}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>Save to: {setupConfig.savePath}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {revealedSecret && (
+                              <button
+                                type="button"
+                                onClick={() => setIncludeLiveTokenInJson((v) => !v)}
+                                className="px-3 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-zinc-200 whitespace-nowrap cursor-pointer"
+                              >
+                                {includeLiveTokenInJson ? 'Use Placeholder Token' : 'Inject Minted Token'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => copyText('setup-json', setupConfig.jsonTemplate)}
+                              className="px-3.5 py-2 rounded-lg border border-zinc-700 hover:bg-zinc-800 text-xs font-medium text-white whitespace-nowrap cursor-pointer"
+                            >
+                              {copiedId === 'setup-json' ? 'Copied JSON' : 'Copy JSON'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadTextFile(setupConfig.jsonFilename, setupConfig.jsonTemplate, 'application/json')
+                              }
+                              className="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">download</span>
+                              <span>Download {setupConfig.jsonFilename}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {revealedSecret && includeLiveTokenInJson && (
+                          <div className="text-xs text-emerald-400">
+                            Your newly minted local token (<span className="font-mono">{revealedSecret.token.prefix}</span>)
+                            is pre-filled in this JSON template (memory only — never saved to browser storage).
+                          </div>
+                        )}
+
+                        <pre className="p-4 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-100 overflow-x-auto whitespace-pre">
+                          {setupConfig.jsonTemplate}
+                        </pre>
+
+                        {/* Agent-Specific CLI / Config Companion Block */}
+                        <div className="flex flex-col gap-2 pt-2 border-t border-zinc-800/80">
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-xs font-medium text-zinc-300">{setupConfig.cliLabel}</span>
+                            <button
+                              type="button"
+                              onClick={() => copyText('setup-cli', setupConfig.cliCommand)}
+                              className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer whitespace-nowrap"
+                            >
+                              {copiedId === 'setup-cli' ? 'Copied' : 'Copy'}
+                            </button>
+                          </div>
+                          <pre className="p-3.5 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto whitespace-pre-wrap break-all">
+                            {setupConfig.cliCommand}
+                          </pre>
+                        </div>
+
+                        {/* Starter Verification Prompt */}
+                        <div className="flex flex-col gap-2 pt-2 border-t border-zinc-800/80">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <span className="text-xs font-medium text-zinc-300">
+                              Starter Verification Prompt for {setupConfig.agentName}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyText('setup-verify', setupConfig.verifyPrompt)}
+                              className="text-xs font-medium text-zinc-300 hover:text-white cursor-pointer whitespace-nowrap"
+                            >
+                              {copiedId === 'setup-verify' ? 'Copied Prompt' : 'Copy Prompt'}
+                            </button>
+                          </div>
+                          <pre className="p-3.5 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto whitespace-pre-wrap">
+                            {setupConfig.verifyPrompt}
+                          </pre>
+                        </div>
                       </div>
                     </div>
-                    <pre className="p-3.5 rounded-lg bg-[#09090b] border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto whitespace-pre-wrap">
-                      {setupConfig.verifyPrompt}
-                    </pre>
-                  </div>
+                  )}
                 </section>
 
                 {/* MCP Tools Catalog */}

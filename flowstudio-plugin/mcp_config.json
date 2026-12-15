@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "flowstudio": {
+      "serverUrl": "https://vidcine.com/flowstudio/api/mcp",
+      "url": "https://vidcine.com/flowstudio/api/mcp",
+      "transport": "streamable-http",
+      "headers": {
+        "Authorization": "Bearer ${FLOW_STUDIO_TOKEN}"
+      }
+    }
+  }
+}

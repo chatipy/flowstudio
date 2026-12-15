@@ -4,7 +4,7 @@ import { ScriptScene, AspectRatioType, Character } from '../types';
 import { PillButton, SectionLabel, SegmentedToggle } from './Primitives';
 
 export const FLOW_TOOL_URL =
-  'https://flow.google.com/shared/tool/f2234a12-ddca-42f8-a2a6-c2789aeb7539';
+  'https://flow.google.com/shared/tool/1ac852b9-302d-4636-a6e8-545bf2d4732f';
 
 interface GoogleFlowModalProps {
   isOpen: boolean;

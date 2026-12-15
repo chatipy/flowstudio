@@ -1,9 +1,12 @@
 {
-  "name": "vidcine-flow-studio",
-  "transport": "streamable-http",
-  "url": "http://localhost:3000/api/mcp",
-  "headers": {
-    "Authorization": "Bearer YOUR_VIDCINE_LOCAL_TOKEN"
-  },
-  "notes": "Mint YOUR_VIDCINE_LOCAL_TOKEN locally inside VidCine Agent Connectors Hub. Zero cloud API keys required."
+  "mcpServers": {
+    "flow-studio": {
+      "serverUrl": "https://vidcine.com/flowstudio/api/mcp",
+      "url": "https://vidcine.com/flowstudio/api/mcp",
+      "transport": "streamable-http",
+      "headers": {
+        "Authorization": "Bearer YOUR_FLOW_STUDIO_TOKEN"
+      }
+    }
+  }
 }

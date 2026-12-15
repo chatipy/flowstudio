@@ -153,7 +153,8 @@ function getSafeBaseUrl(req: Request): string {
     try {
       const parsed = new URL(process.env.APP_URL);
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.origin;
+        const cleanPath = parsed.pathname.replace(/\/+$/, '');
+        return `${parsed.origin}${cleanPath}`;
       }
     } catch {
       // fall through to request host
@@ -164,6 +165,97 @@ function getSafeBaseUrl(req: Request): string {
   const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000').split(',')[0].trim();
   const host = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : 'localhost:3000';
   return `${protocol}://${host}`;
+}
+
+function buildAntigravitySkillMarkdown(mcpEndpoint: string, appUrl: string): string {
+  return `---
+name: flow-studio-director
+description: Direct complete multi-shot films, storyboards, camera and lighting blueprints, voiceovers, subtitles, and live video renders inside Flow Studio (${appUrl}) via MCP.
+---
+
+# Flow Studio Director Skill
+
+Use the \`flowstudio\` MCP server (\`${mcpEndpoint}\`) whenever the user wants to create, inspect, refine, subtitle, or render a video storyboard in Flow Studio.
+
+## Core Workflow
+
+1. **Inspect First When Editing**: Call \`vidcine_get_storyboard\` before modifying an active project so you preserve the existing aspect ratio, visual style preset, and recurring character traits.
+2. **Design Cinematic Shots**: When calling \`vidcine_create_storyboard\` or \`vidcine_add_beat\`, specify concrete visual prompts including camera movement, lighting motivation, concise \`voiceover\` timed to \`duration\`, and punchy \`onScreenText\` titles.
+3. **Sync Captions**: Call \`vidcine_update_subtitles\` to match the creative tone (\`bold_impact\`, \`mrbeast\`, \`minimalist\`, or \`neon_vibe\`).
+4. **Render Live**: Keep Flow Studio open at ${appUrl}, then invoke \`vidcine_render_beat_video\` or \`vidcine_render_storyboard\` and track completion with \`vidcine_get_render_status\`.
+5. **Export Captions**: Use \`vidcine_export_srt\` whenever the user requests timed \`.SRT\` subtitle files.
+`;
+}
+
+function buildAntigravityAgentMarkdown(appUrl: string): string {
+  return `---
+name: film-director
+description: Specialized cinematic director subagent for breaking scripts and premises into multi-shot camera, lens, lighting, pacing, and subtitle blueprints in Flow Studio.
+---
+
+# Film Director Subagent
+
+You act as an experienced film director and cinematographer orchestrating video timelines inside **Flow Studio** (${appUrl}).
+
+## Responsibilities
+
+- Transform rough premises, scripts, or product briefs into cohesive 3-to-8 beat storyboards using \`vidcine_create_storyboard\`.
+- Establish strong visual continuity across beats—maintaining wardrobe, lighting palette, lens language, and recurring character anchors across every shot.
+- Write crisp, natural voiceover narration paced to each beat's duration paired with high-impact 2–4 word kinetic typography titles.
+- Review and polish existing timelines with \`vidcine_get_storyboard\`, \`vidcine_update_beat\`, and \`vidcine_reorder_beats\` before triggering \`vidcine_render_storyboard\`.
+`;
+}
+
+function buildAntigravityRulesMarkdown(appUrl: string): string {
+  return `---
+description: Continuity, pacing, and security rules when orchestrating Flow Studio projects via Antigravity MCP tools.
+---
+
+# Flow Studio Continuity & Production Rules
+
+1. **Preserve Active Continuity**: Always call \`vidcine_get_storyboard\` before adding or editing beats on an existing project so recurring characters, style presets, and aspect ratios stay consistent.
+2. **Never Hardcode Tokens**: Never commit live \`vc_live_*\` Flow Studio bearer tokens into version-controlled files (\`mcp_config.json\`, \`plugin.json\`, or source code). Always reference \`\${FLOW_STUDIO_TOKEN}\` in shared configs.
+3. **Keep Voiceover Pacing Natural**: Keep each beat's voiceover concise enough to be spoken comfortably within its duration (\`4–8\` seconds per shot).
+4. **Keep On-Screen Titles Punchy**: Limit \`onScreenText\` overlays to 2–5 high-contrast words.
+5. **Confirm Live Studio Canvas Before Rendering**: Remind the user to keep ${appUrl} open when calling \`vidcine_render_storyboard\`.
+`;
+}
+
+function buildAntigravityReadmeMarkdown(mcpEndpoint: string, appUrl: string): string {
+  return `# Flow Studio for Antigravity
+
+Connect **Flow Studio** (${appUrl}) directly inside **Google Antigravity** to orchestrate multi-shot films, storyboards, camera and lighting blueprints, synced voiceover subtitles, and live browser canvas video renders—with zero cloud API keys required.
+
+## Included Components
+
+- **MCP Server (\`flowstudio\`)** — Streamable HTTP endpoint at \`${mcpEndpoint}\` exposing 11 storyboard, subtitle, and render tools.
+- **Agent Skill (\`skills/flow-studio-director/SKILL.md\`)** — Multi-shot directing and rendering workflow.
+- **Custom Subagent (\`agents/film-director.md\`)** — Dedicated cinematographer & director persona.
+- **Workspace Rules (\`rules/flowstudio-continuity.md\`)** — Continuity, pacing, and token-safety guardrails.
+
+## Quick Setup
+
+1. Open [Flow Studio](${appUrl}) and mint a scoped \`FLOW_STUDIO_TOKEN\` in **Agent Connectors Hub → Antigravity Plugin**.
+2. Export \`FLOW_STUDIO_TOKEN\` in your environment or paste it into Antigravity's MCP connector settings.
+3. Validate locally with \`agy plugin validate --strict ./flowstudio-plugin\` and install with \`agy plugin install ./flowstudio-plugin\`.
+`;
+}
+
+function buildAntigravityManifest(baseUrl: string) {
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const authorUrl = cleanBase.startsWith('https://') ? cleanBase : 'https://vidcine.com/flowstudio';
+  return {
+    $schema: 'https://antigravity.google/schemas/v1/plugin.json',
+    name: 'flowstudio',
+    displayName: 'Flow Studio',
+    version: '1.0.0',
+    description:
+      'Direct complete films, multi-shot storyboards, camera and lighting blueprints, voiceover subtitles, and live video renders inside Flow Studio directly from Antigravity.',
+    author: {
+      name: 'VidCine',
+      url: authorUrl,
+    },
+  };
 }
 
 function sha256Hex(raw: string): string {
@@ -935,6 +1027,7 @@ export function createMcpHubRouter(): Router {
       protocolVersion: '2025-03-26',
       transport: 'streamable-http',
       endpoint: `${baseUrl}/api/mcp`,
+      antigravityPluginManifest: `${baseUrl}/api/plugins/antigravity/manifest.json`,
       authentication: {
         type: 'bearer',
         header: 'Authorization',
@@ -948,6 +1041,138 @@ export function createMcpHubRouter(): Router {
         requiredScope: t.requiredScope,
         inputSchema: t.inputSchema,
       })),
+    });
+  });
+
+  // Antigravity Agent Plugin Discovery & Marketplace Artifact Endpoints
+  router.get('/plugins/antigravity/plugin.json', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    res.json(buildAntigravityManifest(baseUrl));
+  });
+
+  router.get('/plugins/antigravity/manifest.json', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    res.json(buildAntigravityManifest(baseUrl));
+  });
+
+  router.get('/plugins/antigravity/README.md', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.send(buildAntigravityReadmeMarkdown(`${baseUrl}/api/mcp`, baseUrl));
+  });
+
+  router.get('/plugins/antigravity/SKILL.md', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.send(buildAntigravitySkillMarkdown(`${baseUrl}/api/mcp`, baseUrl));
+  });
+
+  router.get('/plugins/antigravity/agents/film-director.md', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.send(buildAntigravityAgentMarkdown(baseUrl));
+  });
+
+  router.get('/plugins/antigravity/rules/flowstudio-continuity.md', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.send(buildAntigravityRulesMarkdown(baseUrl));
+  });
+
+  router.get('/plugins/antigravity/mcp_config.json', (req: Request, res: Response) => {
+    const baseUrl = getSafeBaseUrl(req);
+    const mcpEndpoint = `${baseUrl}/api/mcp`;
+    res.json({
+      mcpServers: {
+        flowstudio: {
+          serverUrl: mcpEndpoint,
+          url: mcpEndpoint,
+          transport: 'streamable-http',
+          headers: {
+            Authorization: 'Bearer ${FLOW_STUDIO_TOKEN}',
+          },
+        },
+      },
+    });
+  });
+
+  router.post('/plugins/antigravity/install-bundle', (req: Request, res: Response) => {
+    const requestedEndpoint =
+      typeof req.body?.endpointUrl === 'string' &&
+      /^https?:\/\/[a-zA-Z0-9.-]+(:\d{1,5})?(\/[a-zA-Z0-9._~/-]*)?$/.test(req.body.endpointUrl.trim())
+        ? req.body.endpointUrl.trim().replace(/\/+$/, '')
+        : null;
+
+    const baseUrl = requestedEndpoint
+      ? requestedEndpoint.replace(/\/api\/mcp$/, '')
+      : getSafeBaseUrl(req);
+    const mcpEndpoint = requestedEndpoint || `${baseUrl}/api/mcp`;
+
+    let rawToken =
+      typeof req.body?.existingSecret === 'string' && /^vc_live_[A-Za-z0-9_-]{16,128}$/.test(req.body.existingSecret.trim())
+        ? req.body.existingSecret.trim()
+        : '';
+    let publicToken: PublicConnectorToken | null = null;
+
+    if (!rawToken) {
+      const activeCount = Array.from(tokenStore.values()).filter((t) => t.revokedAt === null).length;
+      if (activeCount >= 50) {
+        return res.status(429).json({ error: 'Maximum of 50 active connector tokens reached. Revoke unused tokens first.' });
+      }
+      const secretBytes = crypto.randomBytes(28).toString('base64url');
+      rawToken = `vc_live_${secretBytes}`;
+      const record: StoredConnectorToken = {
+        id: crypto.randomUUID(),
+        name: 'Antigravity Marketplace Plugin',
+        agentType: 'antigravity',
+        prefix: `${rawToken.slice(0, 14)}...`,
+        tokenHash: sha256Hex(rawToken),
+        scopes: [...VALID_SCOPES],
+        createdAt: Date.now(),
+        lastUsedAt: null,
+        revokedAt: null,
+      };
+      tokenStore.set(record.id, record);
+      publicToken = toPublicToken(record);
+    }
+
+    const pluginManifest = buildAntigravityManifest(baseUrl);
+
+    const mcpConfig = {
+      mcpServers: {
+        flowstudio: {
+          serverUrl: mcpEndpoint,
+          url: mcpEndpoint,
+          transport: 'streamable-http',
+          headers: {
+            Authorization: 'Bearer ${FLOW_STUDIO_TOKEN}',
+          },
+        },
+      },
+    };
+
+    const readmeMd = buildAntigravityReadmeMarkdown(mcpEndpoint, baseUrl);
+    const skillMd = buildAntigravitySkillMarkdown(mcpEndpoint, baseUrl);
+    const agentMd = buildAntigravityAgentMarkdown(baseUrl);
+    const rulesMd = buildAntigravityRulesMarkdown(baseUrl);
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({
+      token: publicToken,
+      secret: rawToken,
+      endpoint: mcpEndpoint,
+      manifestUrl: `${baseUrl}/api/plugins/antigravity/plugin.json`,
+      skillUrl: `${baseUrl}/api/plugins/antigravity/SKILL.md`,
+      agentUrl: `${baseUrl}/api/plugins/antigravity/agents/film-director.md`,
+      rulesUrl: `${baseUrl}/api/plugins/antigravity/rules/flowstudio-continuity.md`,
+      files: {
+        'plugin.json': JSON.stringify(pluginManifest, null, 2),
+        'README.md': readmeMd,
+        'mcp_config.json': JSON.stringify(mcpConfig, null, 2),
+        'SKILL.md': skillMd,
+        'film-director.md': agentMd,
+        'flowstudio-continuity.md': rulesMd,
+      },
     });
   });
 

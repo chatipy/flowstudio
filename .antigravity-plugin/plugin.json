@@ -1,0 +1,11 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "flowstudio",
+  "displayName": "Flow Studio",
+  "version": "1.0.0",
+  "description": "Direct complete films, multi-shot storyboards, camera and lighting blueprints, voiceover subtitles, and live video renders inside Flow Studio directly from Antigravity.",
+  "author": {
+    "name": "VidCine",
+    "url": "https://vidcine.com/flowstudio"
+  }
+}
